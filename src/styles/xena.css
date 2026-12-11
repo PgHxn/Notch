@@ -690,3 +690,7 @@
   align-self: flex-start;
 }
 
+.xena-mem-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.xena-mem-text { font-weight: var(--font-weight-medium); white-space: normal; overflow-wrap: anywhere; }
+.xena-mem-edit { flex: 1; display: flex; align-items: center; gap: 8px; }
+.xena-mem-edit input { flex: 1; min-width: 0; }

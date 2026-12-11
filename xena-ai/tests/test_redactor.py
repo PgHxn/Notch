@@ -58,3 +58,22 @@ def test_beberapa_data_sekaligus():
 def test_hasil_penyaringan_tidak_disaring_dua_kali():
     once = redact("password: hunter2")
     assert redact(once) == once
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("PIN ATM-ku 482913", "482913"),
+        ("pin atm-ku 482913", "482913"),
+        ("PIN kartu ATM-ku adalah 482913", "482913"),
+        ("PIN-nya 482913", "482913"),
+        ("pin hp-ku 4829", "4829"),
+        ("password wifi-ku kopi123", "kopi123"),
+        ("sandi wi-fi-ku rahasia99", "rahasia99"),
+        ("password email-mu: abc123", "abc123"),
+        ("password nya kopi123", "kopi123"),
+        ("kode pin 482913", "482913"),
+    ],
+)
+def test_kata_penjelas_bertanda_hubung_tidak_melindungi_nilai_rahasia(text, secret):
+    assert secret not in redact_text(text).text, text

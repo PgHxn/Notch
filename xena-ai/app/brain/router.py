@@ -20,6 +20,8 @@ from .providers.base import ChatMessage, ErrorKind, ProviderError
 from .providers.ollama import OllamaClient, OllamaModel
 from .providers.registry import build_provider, presets_payload
 from .redactor import redact_text
+from ..memory import extractor as memory_text
+from ..memory.manager import MemoryManager
 
 log = logging.getLogger("xena.router")
 
@@ -52,9 +54,15 @@ class OllamaStatus:
 @dataclass
 class Reply:
     text: str
-    kind: str  # "llm" | "offline_cmd" | "error" | "setup"
+    kind: str  # "llm" | "offline_cmd" | "memory" | "error" | "setup"
     notices: list[str] = field(default_factory=list)
     actions: list[ActionOutcome] = field(default_factory=list)
+    tainted: bool = False  # giliran ini membaca data dari luar: jangan dicatat ke memori
+
+    @property
+    def recordable(self) -> bool:
+        """Boleh dicatat ke memori: obrolan biasa, tanpa aksi, tanpa data dari luar."""
+        return self.kind == "llm" and not self.tainted and not self.actions
 
 
 @dataclass
@@ -106,6 +114,7 @@ class BrainRouter:
         self._now = now
         self._clock = clock
         self.actions = actions  # None = Xena hanya mengobrol (belum bisa mengontrol PC)
+        self.memory: MemoryManager | None = None  # None = memori tidak aktif
         self.history: list[ChatMessage] = []
         self._ollama_cache: OllamaStatus | None = None
         self._ollama_cache_at = 0.0
@@ -205,13 +214,28 @@ class BrainRouter:
         return BrainStatus("none", "Belum ada otak AI", needs_setup=not s.onboarding_dismissed)
 
     # ── Chat ────────────────────────────────────────────────
-    def _messages(self, user_text: str) -> tuple[list[ChatMessage], ChatMessage]:
+    def _messages(self, user_text: str) -> tuple[list[ChatMessage], ChatMessage, ChatMessage]:
+        """(pesan lengkap, pesan pengguna, system tanpa ingatan untuk otak Cloud bila diminta)."""
         user = ChatMessage("user", redact_text(user_text).text)
         abilities = (
             action_protocol.prompt_section(self.actions.prompt_lines()) if self.actions is not None else None
         )
-        system = ChatMessage("system", persona.system_prompt(self._now(), abilities))
-        return [system, *self.history[-MAX_HISTORY:], user], user
+        now = self._now()
+        recalled = []
+        if self.memory is not None:
+            try:
+                recalled = memory_text.memory_lines(self.memory.store.recall(user_text))
+            except Exception:  # noqa: BLE001 - memori rusak tidak boleh mematikan obrolan
+                log.exception("Gagal membaca memori")
+        system = ChatMessage("system", persona.system_prompt(now, abilities, recalled))
+        plain = ChatMessage("system", persona.system_prompt(now, abilities)) if recalled else system
+        return [system, *self.history[-MAX_HISTORY:], user], user, plain
+
+    async def ask_for_memory(self, messages: list[ChatMessage]) -> str | None:
+        """Satu panggilan model untuk pencatat memori (tanpa ingatan, tanpa aksi)."""
+        order = self._plan(await self.ollama_status())
+        text, _ = await self._ask_brain(messages, order, [])
+        return clean_reply(text) if text else None
 
     async def _ollama_reply(self, messages: list[ChatMessage], ollama: OllamaStatus) -> tuple[str, list[str]]:
         s = self._settings.settings
@@ -232,7 +256,11 @@ class BrainRouter:
         return text, notices
 
     async def _ask_brain(
-        self, messages: list[ChatMessage], order: list[str], notices: list[str]
+        self,
+        messages: list[ChatMessage],
+        order: list[str],
+        notices: list[str],
+        plain_system: ChatMessage | None = None,
     ) -> tuple[str | None, ProviderError | None]:
         """Satu panggilan ke otak pertama yang berhasil. `order` bisa bertambah (fallback Ollama)."""
         ollama = await self.ollama_status()
@@ -246,7 +274,10 @@ class BrainRouter:
                     cfg = self._settings.get_provider(target)
                     if cfg is None:
                         continue
-                    text = await self._cloud_provider(cfg).chat(messages)
+                    to_cloud = messages
+                    if plain_system is not None and self._settings.settings.no_memory_to_cloud:
+                        to_cloud = [plain_system, *messages[1:]]  # "Jangan kirim memori ke Cloud"
+                    text = await self._cloud_provider(cfg).chat(to_cloud)
             except ProviderError as exc:
                 last_error = exc
                 if (
@@ -288,7 +319,11 @@ class BrainRouter:
         self.history = self.history[-MAX_HISTORY:]
 
     async def reply(self, user_text: str) -> Reply:
-        messages, user_msg = self._messages(user_text)
+        if self.memory is not None:
+            command = memory_text.parse_command(user_text)
+            if command is not None:
+                return Reply(await self.memory.run_command(command), "memory")
+        messages, user_msg, plain_system = self._messages(user_text)
         ollama = await self.ollama_status()
         order = self._plan(ollama)
         notices: list[str] = []
@@ -299,7 +334,7 @@ class BrainRouter:
         answered = False
 
         for step in range(MAX_AGENT_STEPS):
-            text, error = await self._ask_brain(messages, order, notices)
+            text, error = await self._ask_brain(messages, order, notices, plain_system)
             if text is None:
                 last_error = error
                 break
@@ -312,7 +347,7 @@ class BrainRouter:
             parsed = action_protocol.extract_calls(answer)
             if not parsed.calls and not parsed.errors:
                 self._remember(user_msg, answer)
-                return Reply(answer, "llm", notices, executed)
+                return Reply(answer, "llm", notices, executed, tainted)
             last_text = parsed.text
             if step == MAX_AGENT_STEPS - 1:
                 break  # batas langkah: abaikan aksi baru dan pakai yang sudah ada
@@ -330,10 +365,10 @@ class BrainRouter:
         if executed:
             summary = "\n".join(o.text for o in executed)
             self._remember(user_msg, summary)
-            return Reply(summary, "llm", notices, executed)
+            return Reply(summary, "llm", notices, executed, tainted)
         if last_text:
             self._remember(user_msg, last_text)
-            return Reply(last_text, "llm", notices)
+            return Reply(last_text, "llm", notices, tainted=tainted)
         if answered and last_error is None:
             return Reply("Maaf, Xena belum berhasil menjalankan aksinya. Coba ucapkan dengan cara lain.", "llm", notices)
 
@@ -402,6 +437,7 @@ class BrainRouter:
             "fallback_to_ollama": s.fallback_to_ollama,
             "ollama_model": s.ollama_model,
             "onboarding_dismissed": s.onboarding_dismissed,
+            "no_memory_to_cloud": s.no_memory_to_cloud,
             "ollama": {
                 "detected": ollama.detected,
                 "models": [{"name": m.name, "size": m.size} for m in ollama.models],

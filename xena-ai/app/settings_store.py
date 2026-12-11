@@ -39,6 +39,7 @@ class Settings:
     ollama_url: str = DEFAULT_OLLAMA_URL
     ollama_model: str = DEFAULT_OLLAMA_MODEL
     onboarding_dismissed: bool = False
+    no_memory_to_cloud: bool = False  # True = ingatan hanya dipakai bersama Ollama lokal
 
 
 def _clean_text(value: object, field_name: str, *, max_len: int, required: bool = True) -> str:
@@ -133,6 +134,7 @@ class SettingsStore:
             ollama_url=raw.get("ollama_url") if isinstance(raw.get("ollama_url"), str) else defaults.ollama_url,
             ollama_model=raw.get("ollama_model") if isinstance(raw.get("ollama_model"), str) else defaults.ollama_model,
             onboarding_dismissed=bool(raw.get("onboarding_dismissed", False)),
+            no_memory_to_cloud=bool(raw.get("no_memory_to_cloud", False)),
         )
 
     def save(self) -> None:
@@ -183,4 +185,6 @@ class SettingsStore:
             s.ollama_model = _clean_text(data["ollama_model"], "Model Ollama", max_len=120)
         if "onboarding_dismissed" in data:
             s.onboarding_dismissed = bool(data["onboarding_dismissed"])
+        if "no_memory_to_cloud" in data:
+            s.no_memory_to_cloud = bool(data["no_memory_to_cloud"])
         self.save()

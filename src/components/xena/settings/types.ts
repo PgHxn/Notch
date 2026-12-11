@@ -107,3 +107,39 @@ export function parseProjects(msg: Record<string, unknown>): ProjectsPayload | n
   }
   return { projects };
 }
+
+export interface MemoryItem {
+  id: number;
+  category: string;
+  text: string;
+  createdAt: number;
+  isNew: boolean;
+}
+
+export interface MemoryPayload {
+  items: MemoryItem[];
+  labels: Record<string, string>;
+  maxItems: number;
+  noCloud: boolean;
+}
+
+export function parseMemory(msg: Record<string, unknown>): MemoryPayload | null {
+  if (!Array.isArray(msg.items)) return null;
+  const items: MemoryItem[] = [];
+  for (const raw of msg.items) {
+    const m = raw as Record<string, unknown> | null;
+    if (!m || typeof m.id !== "number" || typeof m.category !== "string" || typeof m.text !== "string") continue;
+    items.push({
+      id: m.id,
+      category: m.category,
+      text: m.text,
+      createdAt: typeof m.created_at === "number" ? m.created_at : 0,
+      isNew: m.is_new === true,
+    });
+  }
+  const labels: Record<string, string> = {};
+  if (msg.labels && typeof msg.labels === "object") {
+    for (const [k, v] of Object.entries(msg.labels as Record<string, unknown>)) if (typeof v === "string") labels[k] = v;
+  }
+  return { items, labels, maxItems: typeof msg.max_items === "number" ? msg.max_items : 0, noCloud: msg.no_cloud === true };
+}

@@ -81,6 +81,9 @@ def _keyword_spans(text: str) -> list[tuple[int, int]]:
                 continue
             if low in _FILLER:
                 continue
+            parts = [x for x in low.replace("wi-fi", "wifi").split("-") if x]
+            if "-" in core and parts and all(x in _FILLER for x in parts):
+                continue  # "ATM-ku", "wi-fi-ku", "-nya": kata penjelas dengan tanda hubung, bukan nilainya
             looks_secret = len(core) >= 3 and any(not c.isalpha() for c in core)
             if explicit or (strict and looks_secret):
                 spans.append((tok.start() + lead, tok.start() + lead + len(core)))

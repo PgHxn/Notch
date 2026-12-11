@@ -25,6 +25,8 @@ from .actions.runner import ActionRunner
 from .actions.workspace import Workspace
 from .brain.router import BrainRouter, Reply
 from .hub import ROLE_NOTCH, Client, Hub, normalize_role
+from .memory.manager import MemoryManager
+from .memory.store import MemoryError_, MemoryStore
 from .secrets_store import KeyringSecretStore, SecretStore, SecretStoreError, provider_key_id
 from .settings_store import SettingsStore, clean_api_key, provider_from_input
 
@@ -51,6 +53,7 @@ class Services:
     http: httpx.AsyncClient
     permissions: PermissionStore
     projects: ProjectStore | None = None  # None = kontrol proyek dan file tidak aktif
+    memory_store: MemoryStore | None = None  # None = memori tidak aktif
 
     @classmethod
     def build(cls) -> "Services":
@@ -58,7 +61,8 @@ class Services:
         secrets_store = KeyringSecretStore()
         http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0))
         return cls(
-            settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore(), ProjectStore()
+            settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore(), ProjectStore(),
+            MemoryStore(),
         )
 
 
@@ -75,8 +79,18 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
     broker = ApprovalBroker(hub.send_notch, on_waiting=set_waiting)
     bridge = IslandBridge(hub.send_notch)
 
+    def memory_payload(s: Services) -> dict:
+        if s.memory_store is None:
+            return {"type": "memory", "items": [], "labels": {}, "max_items": 0, "no_cloud": False}
+        return s.memory_store.payload(no_cloud=s.settings.settings.no_memory_to_cloud)
+
     def wire(s: Services) -> Services:
-        """Pasang penjalan aksi (izin + notch) ke otak AI."""
+        """Pasang penjalan aksi (izin + notch) dan memori ke otak AI."""
+        if s.memory_store is not None and s.router.memory is None:
+            async def memory_changed() -> None:
+                await hub.broadcast(memory_payload(s))
+
+            s.router.memory = MemoryManager(s.memory_store, s.router.ask_for_memory, memory_changed)
         engines["e"] = PermissionEngine(s.permissions, broker)
         if s.router.actions is None:
             async def projects_changed() -> None:
@@ -137,6 +151,12 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
                 await hub.broadcast(perms().payload())
             await set_state("idle")
             await broadcast_brain()
+            memory = holder["s"].router.memory if "s" in holder else None
+            if memory is not None and reply.recordable:
+                task = memory.schedule(text, reply.text)  # catat di latar belakang, tidak menghambat jawaban
+                if task is not None:
+                    tasks.add(task)
+                    task.add_done_callback(tasks.discard)
 
     async def on_user_message(client: Client, msg: dict) -> None:
         text = msg.get("text")
@@ -199,13 +219,16 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         await broadcast_brain()
 
     async def on_settings_update(client: Client, msg: dict) -> None:
+        values = msg.get("values") or {}
         try:
-            svc().settings.update(msg.get("values") or {})
+            svc().settings.update(values)
         except ValueError as exc:
             await client.send({"type": "error", "context": "settings_update", "message": str(exc)})
             return
         await send_settings(client)
         await broadcast_brain()
+        if isinstance(values, dict) and "no_memory_to_cloud" in values:
+            await hub.broadcast(memory_payload(svc()))
 
     async def on_provider_test(client: Client, msg: dict) -> None:
         s = svc()
@@ -291,7 +314,45 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         if store is not None and store.remove(msg.get("path")):
             await hub.broadcast(store.payload())
 
+    # ── Memori (Kelola Memori di Pengaturan) ────────────────
+    async def memory_action(client: Client, context: str, action) -> None:
+        s = svc()
+        try:
+            if s.memory_store is None:
+                raise MemoryError_("Memori tidak aktif.")
+            await asyncio.to_thread(action, s.memory_store)
+        except MemoryError_ as exc:
+            await client.send({"type": "error", "context": context, "message": str(exc)})
+            return
+        await hub.broadcast(memory_payload(s))
+
+    async def on_memory_get(client: Client, msg: dict) -> None:
+        await client.send(memory_payload(svc()))
+
+    async def on_memory_update(client: Client, msg: dict) -> None:
+        await memory_action(client, "memory_update", lambda st: st.update(msg.get("id"), msg.get("text")))
+
+    async def on_memory_delete(client: Client, msg: dict) -> None:
+        await memory_action(client, "memory_delete", lambda st: st.delete(msg.get("id")))
+
+    async def on_memory_delete_category(client: Client, msg: dict) -> None:
+        await memory_action(client, "memory_delete", lambda st: st.delete_category(msg.get("category")))
+
+    async def on_memory_delete_all(client: Client, msg: dict) -> None:
+        await memory_action(client, "memory_delete", lambda st: st.delete_all())
+
+    async def on_memory_seen(client: Client, msg: dict) -> None:
+        s = svc()
+        if s.memory_store is not None:
+            await asyncio.to_thread(s.memory_store.mark_all_seen)
+
     handlers = {
+        "memory_get": on_memory_get,
+        "memory_update": on_memory_update,
+        "memory_delete": on_memory_delete,
+        "memory_delete_category": on_memory_delete_category,
+        "memory_delete_all": on_memory_delete_all,
+        "memory_seen": on_memory_seen,
         "projects_get": on_projects_get,
         "project_add": on_project_add,
         "project_remove": on_project_remove,

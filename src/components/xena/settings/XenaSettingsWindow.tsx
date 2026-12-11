@@ -1,24 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import { useXena } from "../../../hooks/useXena";
+import MemoryTab from "./MemoryTab";
 import PermissionsTab from "./PermissionsTab";
 import ProjectsTab from "./ProjectsTab";
 import ProvidersTab from "./ProvidersTab";
 import {
+  parseMemory,
   parsePermissions,
   parseProjects,
   parseSettings,
   parseTestResult,
+  type MemoryPayload,
   type PermissionsPayload,
   type ProjectsPayload,
   type SettingsPayload,
   type TestResult,
 } from "./types";
 
-type TabId = "brain" | "projects" | "permissions";
+type TabId = "brain" | "projects" | "memory" | "permissions";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "brain", label: "Otak AI" },
   { id: "projects", label: "Proyek" },
+  { id: "memory", label: "Memori" },
   { id: "permissions", label: "Izin" },
 ];
 
@@ -28,6 +32,7 @@ export default function XenaSettingsWindow() {
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [permissions, setPermissions] = useState<PermissionsPayload | null>(null);
   const [projects, setProjects] = useState<ProjectsPayload | null>(null);
+  const [memory, setMemory] = useState<MemoryPayload | null>(null);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [savedTick, setSavedTick] = useState(0);
   const [error, setError] = useState<{ context: string; message: string } | null>(null);
@@ -53,6 +58,14 @@ export default function XenaSettingsWindow() {
         const parsed = parseProjects(msg);
         if (parsed) {
           setProjects(parsed);
+          setError(null);
+        }
+        break;
+      }
+      case "memory": {
+        const parsed = parseMemory(msg);
+        if (parsed) {
+          setMemory(parsed);
           setError(null);
         }
         break;
@@ -83,6 +96,7 @@ export default function XenaSettingsWindow() {
     send({ type: "settings_get" });
     send({ type: "permissions_get" });
     send({ type: "projects_get" });
+    send({ type: "memory_get" });
   }, [connected, send]);
 
   useEffect(() => {
@@ -137,6 +151,7 @@ export default function XenaSettingsWindow() {
             </div>
           ))}
         {tab === "projects" && <ProjectsTab projects={projects} send={send} connected={connected} error={error} />}
+        {tab === "memory" && <MemoryTab memory={memory} send={send} connected={connected} error={error} />}
         {tab === "permissions" && <PermissionsTab permissions={permissions} send={send} connected={connected} />}
       </main>
     </div>
