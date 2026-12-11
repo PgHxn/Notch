@@ -24,7 +24,7 @@ from .redactor import redact_text
 log = logging.getLogger("xena.router")
 
 MAX_HISTORY = 20  # pesan terakhir yang ikut dikirim sebagai konteks
-MAX_AGENT_STEPS = 3  # panggilan model per pesan pengguna: aksi, hasil, jawaban akhir
+MAX_AGENT_STEPS = 6  # panggilan model per pesan pengguna (baca file, ubah, jalankan tes, jawaban akhir)
 OLLAMA_CACHE_SECONDS = 15.0
 _THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
 
@@ -34,7 +34,7 @@ class ActionPort(Protocol):
 
     def prompt_lines(self) -> list[str]: ...
 
-    async def run(self, call: ActionCall, *, tainted: bool = False) -> ActionOutcome: ...
+    async def run(self, call: ActionCall, *, tainted: bool = False, said: str = "") -> ActionOutcome: ...
 
 MSG_NO_BRAIN = (
     "Xena belum punya otak AI. Buka pengaturan (ikon ⚙) untuk menambahkan provider, "
@@ -273,10 +273,10 @@ class BrainRouter:
                 return text, None
         return None, last_error
 
-    async def _run_call(self, call: ActionCall, tainted: bool) -> ActionOutcome:
+    async def _run_call(self, call: ActionCall, tainted: bool, said: str = "") -> ActionOutcome:
         assert self.actions is not None
         try:
-            return await self.actions.run(call, tainted=tainted)
+            return await self.actions.run(call, tainted=tainted, said=said)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
@@ -317,7 +317,7 @@ class BrainRouter:
             if step == MAX_AGENT_STEPS - 1:
                 break  # batas langkah: abaikan aksi baru dan pakai yang sudah ada
 
-            outcomes = [await self._run_call(call, tainted) for call in parsed.calls]
+            outcomes = [await self._run_call(call, tainted, user_text) for call in parsed.calls]
             executed.extend(outcomes)
             tainted = tainted or any(o.untrusted for o in outcomes)
             messages = [
@@ -346,7 +346,7 @@ class BrainRouter:
                     "offline_cmd",
                     notices,
                 )
-            outcome = await self._run_call(ActionCall(intent.action, dict(intent.params)), tainted=False)
+            outcome = await self._run_call(ActionCall(intent.action, dict(intent.params)), False, user_text)
             return Reply(outcome.text, "offline_cmd", notices, [outcome])
         if last_error is not None:
             return Reply(last_error.message, "error", notices)

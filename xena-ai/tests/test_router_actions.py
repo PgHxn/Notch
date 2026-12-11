@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from app.actions.runner import ActionCall, ActionOutcome
+from app.brain.router import MAX_AGENT_STEPS
 from tests.conftest import add_cloud
 
 pytestmark = pytest.mark.anyio
@@ -35,14 +36,16 @@ class FakeActions:
     def __init__(self):
         self.calls: list[ActionCall] = []
         self.tainted: list[bool] = []
+        self.said: list[str] = []
         self.handlers = {}
 
     def prompt_lines(self):
         return ["- volume.set (level: 0-100): atur volume laptop", "- todo.list: baca daftar tugas"]
 
-    async def run(self, call, *, tainted=False):
+    async def run(self, call, *, tainted=False, said=""):
         self.calls.append(call)
         self.tainted.append(tainted)
+        self.said.append(said)
         handler = self.handlers.get(call.id)
         if handler:
             return handler(call)
@@ -138,10 +141,10 @@ async def test_aksi_biasa_tidak_menandai_giliran_berikutnya(router, cloud, net, 
 
 
 async def test_batas_langkah_menghentikan_pengulangan_aksi(router, cloud, net, actions):
-    scripted(net, block("volume.set", {"level": 1}), block("volume.set", {"level": 2}), block("volume.set", {"level": 3}))
+    scripted(net, *[block("volume.set", {"level": i}) for i in range(1, MAX_AGENT_STEPS + 1)])
     reply = await router.reply("terus atur volume")
-    assert len(bodies(net)) == 3 and len(actions.calls) == 2  # panggilan ke-3 tidak dijalankan
-    assert reply.text == "volume.set selesai.\nvolume.set selesai."
+    assert len(bodies(net)) == MAX_AGENT_STEPS and len(actions.calls) == MAX_AGENT_STEPS - 1  # aksi terakhir tidak dijalankan
+    assert reply.text == "\n".join(["volume.set selesai."] * (MAX_AGENT_STEPS - 1))
 
 
 async def test_blok_rusak_diberitahukan_ke_model_dan_tidak_dijalankan(router, cloud, net, actions):
@@ -152,7 +155,7 @@ async def test_blok_rusak_diberitahukan_ke_model_dan_tidak_dijalankan(router, cl
 
 
 async def test_model_terus_menghasilkan_blok_rusak(router, cloud, net, actions):
-    scripted(net, "<aksi>x</aksi>", "<aksi>y</aksi>", "<aksi>z</aksi>")
+    scripted(net, *["<aksi>rusak</aksi>"] * MAX_AGENT_STEPS)
     reply = await router.reply("atur volume")
     assert actions.calls == [] and "belum berhasil menjalankan aksinya" in reply.text and reply.kind == "llm"
 
@@ -226,3 +229,9 @@ async def test_perintah_baca_tanpa_ai(router, actions):
 async def test_perintah_tanpa_ai_tanpa_penjalan_tetap_pesan_lama(router):
     reply = await router.reply("atur volume ke 30%")
     assert reply.kind == "offline_cmd" and "Kontrol komputer belum aktif" in reply.text
+
+
+async def test_pesan_asli_pengguna_diteruskan_ke_penjalan_aksi(router, cloud, net, actions):
+    scripted(net, block("volume.set", {"level": 10}), block("volume.set", {"level": 20}), "Beres.")
+    await router.reply("atur volume di D:/mobil")
+    assert actions.said == ["atur volume di D:/mobil"] * 2  # teks mentah, bukan hasil bacaan apa pun

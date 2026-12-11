@@ -86,3 +86,24 @@ export function parseTestResult(msg: Record<string, unknown>): TestResult | null
     model_ok: msg.model_ok !== false,
   };
 }
+
+export interface ProjectItem {
+  name: string;
+  path: string;
+  exists: boolean;
+}
+
+export interface ProjectsPayload {
+  projects: ProjectItem[];
+}
+
+export function parseProjects(msg: Record<string, unknown>): ProjectsPayload | null {
+  if (!Array.isArray(msg.projects)) return null;
+  const projects: ProjectItem[] = [];
+  for (const raw of msg.projects) {
+    const p = raw as Partial<ProjectItem> | null;
+    if (!p || typeof p.name !== "string" || typeof p.path !== "string") continue;
+    projects.push({ name: p.name, path: p.path, exists: p.exists !== false });
+  }
+  return { projects };
+}

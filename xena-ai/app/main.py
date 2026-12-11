@@ -20,7 +20,9 @@ from .actions.approvals import ApprovalBroker
 from .actions.bridge import IslandBridge
 from .actions.local import LocalActions
 from .actions.permissions import PermissionEngine, PermissionStore
+from .actions.projects import ProjectError, ProjectStore
 from .actions.runner import ActionRunner
+from .actions.workspace import Workspace
 from .brain.router import BrainRouter, Reply
 from .hub import ROLE_NOTCH, Client, Hub, normalize_role
 from .secrets_store import KeyringSecretStore, SecretStore, SecretStoreError, provider_key_id
@@ -48,13 +50,16 @@ class Services:
     router: BrainRouter
     http: httpx.AsyncClient
     permissions: PermissionStore
+    projects: ProjectStore | None = None  # None = kontrol proyek dan file tidak aktif
 
     @classmethod
     def build(cls) -> "Services":
         settings = SettingsStore()
         secrets_store = KeyringSecretStore()
         http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0))
-        return cls(settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore())
+        return cls(
+            settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore(), ProjectStore()
+        )
 
 
 def create_app(token: str, services: Services | None = None) -> FastAPI:
@@ -74,7 +79,12 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         """Pasang penjalan aksi (izin + notch) ke otak AI."""
         engines["e"] = PermissionEngine(s.permissions, broker)
         if s.router.actions is None:
-            s.router.actions = ActionRunner(engines["e"], bridge, LocalActions())
+            async def projects_changed() -> None:
+                if s.projects is not None:
+                    await hub.broadcast(s.projects.payload())
+
+            workspace = Workspace(s.projects, on_projects_changed=projects_changed) if s.projects is not None else None
+            s.router.actions = ActionRunner(engines["e"], bridge, LocalActions(), workspace)
         return s
 
     def svc() -> Services:
@@ -260,7 +270,31 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         svc().permissions.clear()
         await hub.broadcast(perms().payload())
 
+    # ── Proyek (folder yang boleh disentuh Xena) ────────────
+    async def on_projects_get(client: Client, msg: dict) -> None:
+        store = svc().projects
+        await client.send(store.payload() if store else {"type": "projects", "projects": []})
+
+    async def on_project_add(client: Client, msg: dict) -> None:
+        store = svc().projects
+        try:
+            if store is None:
+                raise ProjectError("Fitur proyek tidak aktif.")
+            store.add(msg.get("path"))
+        except ProjectError as exc:
+            await client.send({"type": "error", "context": "project_add", "message": str(exc)})
+            return
+        await hub.broadcast(store.payload())
+
+    async def on_project_remove(client: Client, msg: dict) -> None:
+        store = svc().projects
+        if store is not None and store.remove(msg.get("path")):
+            await hub.broadcast(store.payload())
+
     handlers = {
+        "projects_get": on_projects_get,
+        "project_add": on_project_add,
+        "project_remove": on_project_remove,
         "user_message": on_user_message,
         "settings_get": on_settings_get,
         "provider_save": on_provider_save,

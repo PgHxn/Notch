@@ -263,8 +263,11 @@
   background: var(--surface-card);
   border: 1px solid var(--accent-amber-border);
   box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto; /* kartu panjang (peringatan + preview) bisa digulir, tombol tetap terlihat */
 }
+
+.xena-approval > * { flex-shrink: 0; }
 
 .xena-approval.tier-3 {
   border-color: rgba(239, 83, 80, 0.45);
@@ -305,8 +308,8 @@
 
 .xena-approval-preview {
   margin: 0;
-  flex: 1;
-  min-height: 0;
+  min-height: 44px;
+  max-height: 120px;
   overflow: auto;
   padding: 6px 8px;
   border-radius: var(--radius-md);
@@ -332,9 +335,12 @@
 }
 
 .xena-approval-actions {
-  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
   display: flex;
   gap: 6px;
+  padding-top: 4px;
+  background: var(--surface-card);
 }
 
 .xena-btn {
@@ -549,6 +555,30 @@
 }
 
 .xena-set-list li.is-active { border-color: var(--accent-primary); }
+.xena-set-list li { flex-wrap: wrap; }
+
+.xena-model-pick {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-top: 4px;
+}
+
+.xena-model-opt {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.xena-model-opt:hover { background: var(--surface-hover); }
+.xena-model-opt.is-current { background: var(--accent-primary); border-color: transparent; color: #fff; }
 
 .xena-set-radio { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .xena-set-item-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }

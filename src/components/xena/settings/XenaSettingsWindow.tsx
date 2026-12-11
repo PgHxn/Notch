@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { useXena } from "../../../hooks/useXena";
 import PermissionsTab from "./PermissionsTab";
+import ProjectsTab from "./ProjectsTab";
 import ProvidersTab from "./ProvidersTab";
 import {
   parsePermissions,
+  parseProjects,
   parseSettings,
   parseTestResult,
   type PermissionsPayload,
+  type ProjectsPayload,
   type SettingsPayload,
   type TestResult,
 } from "./types";
 
-type TabId = "brain" | "permissions";
+type TabId = "brain" | "projects" | "permissions";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "brain", label: "Otak AI" },
+  { id: "projects", label: "Proyek" },
   { id: "permissions", label: "Izin" },
 ];
 
@@ -23,6 +27,7 @@ export default function XenaSettingsWindow() {
   const [tab, setTab] = useState<TabId>("brain");
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [permissions, setPermissions] = useState<PermissionsPayload | null>(null);
+  const [projects, setProjects] = useState<ProjectsPayload | null>(null);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [savedTick, setSavedTick] = useState(0);
   const [error, setError] = useState<{ context: string; message: string } | null>(null);
@@ -42,6 +47,14 @@ export default function XenaSettingsWindow() {
       case "permissions": {
         const parsed = parsePermissions(msg);
         if (parsed) setPermissions(parsed);
+        break;
+      }
+      case "projects": {
+        const parsed = parseProjects(msg);
+        if (parsed) {
+          setProjects(parsed);
+          setError(null);
+        }
         break;
       }
       case "provider_test_result": {
@@ -69,6 +82,7 @@ export default function XenaSettingsWindow() {
     if (!connected) return;
     send({ type: "settings_get" });
     send({ type: "permissions_get" });
+    send({ type: "projects_get" });
   }, [connected, send]);
 
   useEffect(() => {
@@ -122,6 +136,7 @@ export default function XenaSettingsWindow() {
               {connected ? "Memuat pengaturan…" : "Server Xena belum jalan. Jalankan dulu, lalu pengaturan akan terisi."}
             </div>
           ))}
+        {tab === "projects" && <ProjectsTab projects={projects} send={send} connected={connected} error={error} />}
         {tab === "permissions" && <PermissionsTab permissions={permissions} send={send} connected={connected} />}
       </main>
     </div>

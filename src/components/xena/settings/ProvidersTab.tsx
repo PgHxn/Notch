@@ -86,6 +86,36 @@ export default function ProvidersTab({ settings, send, testResult, savedTick, er
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
+  // Ganti model langsung dari daftar provider: pakai kunci yang sudah tersimpan, tanpa tambah provider lagi.
+  const [pick, setPick] = useState<{ id: string; requestId: string; models: string[] | null; message: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!pick || pick.models !== null || !testResult || testResult.request_id !== pick.requestId) return;
+    setPick({ ...pick, models: testResult.ok ? testResult.models : [], message: testResult.ok ? null : testResult.message });
+  }, [testResult, pick]);
+
+  const togglePick = (p: ProviderInfo) => {
+    if (pick?.id === p.id) {
+      setPick(null);
+      return;
+    }
+    const requestId = `pick-${Math.random().toString(36).slice(2, 10)}`;
+    setPick({ id: p.id, requestId, models: null, message: null });
+    send({
+      type: "provider_test",
+      request_id: requestId,
+      provider: { id: p.id, kind: p.kind, name: p.name, base_url: p.base_url, model: p.model, needs_key: p.needs_key, preset: p.preset },
+    });
+  };
+
+  const chooseModel = (p: ProviderInfo, model: string) => {
+    send({
+      type: "provider_save",
+      provider: { id: p.id, kind: p.kind, name: p.name, base_url: p.base_url, model, needs_key: p.needs_key, preset: p.preset },
+    });
+    setPick(null);
+  };
+
   // Simpan berhasil -> tutup formulir.
   const firstTick = useRef(savedTick);
   useEffect(() => {
@@ -173,6 +203,9 @@ export default function ProvidersTab({ settings, send, testResult, savedTick, er
               <span className={`xena-chip ${p.needs_key && !p.has_key ? "bad" : "ok"}`}>
                 {p.needs_key ? (p.has_key ? "Kunci tersimpan" : "Kunci kosong") : "Tanpa kunci"}
               </span>
+              <button type="button" className="xena-set-btn" disabled={!connected || (p.needs_key && !p.has_key)} onClick={() => togglePick(p)}>
+                Ganti model
+              </button>
               <button type="button" className="xena-set-btn" onClick={() => { setDraft(draftFromProvider(p, settings.presets)); setModels([]); setTestMsg(null); }}>
                 Ubah
               </button>
@@ -184,6 +217,18 @@ export default function ProvidersTab({ settings, send, testResult, savedTick, er
                 <button type="button" className="xena-set-btn" onClick={() => setConfirmDelete(p.id)} onBlur={() => setConfirmDelete(null)}>
                   Hapus
                 </button>
+              )}
+              {pick?.id === p.id && (
+                <div className="xena-model-pick">
+                  {pick.models === null && <span className="xena-set-hint">Memuat daftar model…</span>}
+                  {pick.message && <span className="xena-set-hint">{pick.message}</span>}
+                  {pick.models && pick.models.length === 0 && !pick.message && <span className="xena-set-hint">Provider ini tidak mengirim daftar model. Pakai tombol Ubah.</span>}
+                  {pick.models?.map((m) => (
+                    <button key={m} type="button" className={`xena-model-opt${m === p.model ? " is-current" : ""}`} onClick={() => chooseModel(p, m)}>
+                      {m}
+                    </button>
+                  ))}
+                </div>
               )}
             </li>
           ))}

@@ -141,7 +141,7 @@ def test_katalog_konsisten():
     assert len(ids) == len(set(ids))
     for spec in CATALOG.values():
         assert spec.tier in (1, 2, 3), spec.id
-        assert spec.where in ("island", "local"), spec.id
+        assert spec.where in ("island", "local", "workspace"), spec.id
         assert spec.doc and spec.doc == spec.doc.strip()
 
 
@@ -151,14 +151,20 @@ def test_tier_sesuai_rencana():
     assert tier1 == {
         "system.status", "time.now", "controls.get", "media.now_playing",
         "weather.current", "todo.list", "notifications.list",
+        "project.list", "fs.list", "fs.find", "fs.read",
     }
     assert {"volume.set", "brightness.set", "night_light.set", "dnd.set", "media.next", "todo.add", "todo.complete"} <= tier2
-    assert not [s for s in CATALOG.values() if s.tier == 3]  # Tier 3 baru ada di Step 5
+    assert {"project.open", "app.open", "url.open"} <= tier2
+    tier3 = {s.id for s in CATALOG.values() if s.tier == 3}
+    assert tier3 == {"terminal.run", "fs.write", "fs.edit", "fs.delete", "project.add"}
 
 
 def test_aksi_yang_membaca_teks_luar_ditandai():
     flagged = {s.id for s in CATALOG.values() if s.untrusted}
-    assert flagged == {"media.now_playing", "todo.list", "notifications.list"}
+    assert flagged == {
+        "media.now_playing", "todo.list", "notifications.list",
+        "fs.list", "fs.find", "fs.read", "terminal.run",
+    }
 
 
 def test_aksi_tier2_punya_judul_dan_pratinjau():
@@ -268,3 +274,42 @@ def test_ringkasan_tugas_ditambah():
 
 def test_format_tanggal_indonesia():
     assert catalog.format_date_id(NOW) == "Jumat, 11 Desember 2026 pukul 10:00"
+
+
+# ── Parameter "text": beberapa baris, dipertahankan persis ───
+def test_text_mempertahankan_baris_baru_dan_spasi():
+    args = check("fs.write", {"project": "W", "path": "a.py", "content": "def a():\r\n\treturn 1\r\n\n  # akhir  "})
+    assert args["content"] == "def a():\n\treturn 1\n\n  # akhir  "
+
+
+def test_text_menolak_karakter_kontrol_bukan_teks_dan_terlalu_panjang():
+    with pytest.raises(ActionError, match="karakter tidak valid"):
+        check("fs.write", {"project": "W", "path": "a", "content": "a\x00b"})
+    with pytest.raises(ActionError, match="harus berupa teks"):
+        check("fs.write", {"project": "W", "path": "a", "content": 5})
+    with pytest.raises(ActionError, match="terlalu panjang"):
+        check("fs.write", {"project": "W", "path": "a", "content": "x" * 50_001})
+    with pytest.raises(ActionError, match="terlalu panjang"):
+        check("terminal.run", {"project": "W", "command": "x" * 2001})
+
+
+def test_text_wajib_tidak_boleh_kosong_tetapi_opsional_boleh_kosong():
+    with pytest.raises(ActionError, match="wajib diisi"):
+        check("terminal.run", {"project": "W", "command": "  \n "})
+    with pytest.raises(ActionError, match="wajib diisi"):
+        check("terminal.run", {"project": "W"})
+    assert check("fs.write", {"project": "W", "path": "kosong.txt", "content": ""})["content"] == ""  # file kosong sah
+    assert check("fs.write", {"project": "W", "path": "kosong.txt"}) == {"project": "W", "path": "kosong.txt"}
+    assert check("fs.edit", {"project": "W", "path": "a", "find": "x", "replace": " "})["replace"] == " "  # spasi tunggal tetap
+
+
+def test_timeout_terminal_dipotong_ke_rentang():
+    assert check("terminal.run", {"project": "W", "command": "dir", "timeout": 1})["timeout"] == 5
+    assert check("terminal.run", {"project": "W", "command": "dir", "timeout": 9999})["timeout"] == 120
+    assert "timeout" not in check("terminal.run", {"project": "W", "command": "dir"})
+
+
+def test_app_proyek_hanya_pilihan_yang_ada():
+    assert check("project.open", {"project": "W", "app": "VSCode"})["app"] == "vscode"
+    with pytest.raises(ActionError, match="harus salah satu"):
+        check("project.open", {"project": "W", "app": "notepad"})

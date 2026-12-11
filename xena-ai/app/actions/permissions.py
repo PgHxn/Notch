@@ -17,7 +17,10 @@ from .catalog import CATALOG, TIER_ASK, TIER_AUTO, ActionSpec, get as get_spec, 
 
 log = logging.getLogger("xena.permissions")
 
-TAINT_NOTE = "Catatan: aksi ini diminta setelah Xena membaca data dari luar (notifikasi, tugas, atau judul lagu)."
+TAINT_NOTE = (
+    "Catatan: aksi ini diminta setelah Xena membaca data dari luar "
+    "(notifikasi, tugas, judul lagu, isi file, atau keluaran terminal)."
+)
 
 
 class PermissionStore:
@@ -91,15 +94,17 @@ class PermissionEngine:
         tainted: bool = False,
         cwd: str | None = None,
         danger: str | None = None,
+        preview: str | None = None,
     ) -> Authorization:
         """Putuskan apakah aksi boleh jalan. `tainted` = konteks memuat teks dari luar, jadi
-        "Selalu izinkan" diabaikan dan pengguna tetap ditanya."""
+        "Selalu izinkan" diabaikan dan pengguna tetap ditanya. `preview` menggantikan baris
+        teknis bawaan (mis. perintah terminal lengkap atau cuplikan isi file)."""
         if spec.tier <= TIER_AUTO:
             return Authorization(True, "auto")
         if spec.tier == TIER_ASK and not tainted and self.store.is_always(spec.id):
             return Authorization(True, "always")
 
-        preview = preview_text(spec, args)
+        preview = preview or preview_text(spec, args)
         if tainted:
             preview = f"{preview}\n{TAINT_NOTE}"
         decision = await self._broker.ask(

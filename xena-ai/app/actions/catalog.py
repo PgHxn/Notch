@@ -1,10 +1,11 @@
 """Katalog aksi Xena: apa yang boleh dilakukan, tier izinnya, validasi argumen, dan teks hasilnya.
 
 Tier 1 = otomatis (hanya membaca), Tier 2 = tanya dulu (boleh "Selalu izinkan"),
-Tier 3 = wajib izin manual tiap kali (belum ada aksinya; infrastruktur untuk Step 5).
+Tier 3 = wajib izin manual tiap kali (terminal, tulis/ubah/hapus file).
 
 Aksi "island" dijalankan oleh frontend notch lewat Tauri `invoke`; aksi "local" dijalankan
-langsung oleh Xena Core.
+langsung oleh Xena Core; aksi "workspace" (file, terminal, buka proyek) dijalankan Xena Core
+di dalam folder proyek yang didaftarkan pengguna (lihat workspace.py).
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ TIER_ALWAYS_ASK = 3
 
 WHERE_ISLAND = "island"
 WHERE_LOCAL = "local"
+WHERE_WORKSPACE = "workspace"
 
 DEFAULT_REMIND_HOUR = 8  # sama dengan widget Tugas: tenggat tanpa jam = 08.00
 
@@ -37,7 +39,7 @@ class ActionError(ValueError):
 @dataclass(frozen=True)
 class Param:
     name: str
-    kind: str  # "int" | "bool" | "str" | "enum" | "when"
+    kind: str  # "int" | "bool" | "str" | "text" | "enum" | "when"  (text = beberapa baris, spasi dipertahankan)
     doc: str
     required: bool = True
     low: int | None = None
@@ -57,6 +59,7 @@ class ActionSpec:
     params: tuple[Param, ...] = ()
     untrusted: bool = False  # hasilnya memuat teks dari luar (notifikasi, tugas, judul lagu)
     wire: Callable[[dict], dict] | None = None  # ubah args sebelum dikirim ke notch
+    clean_context: bool = False  # tolak bila percakapan sudah membaca data dari luar; alamat harus ditulis pengguna sendiri
 
 
 # ── Validasi argumen ────────────────────────────────────────
@@ -108,6 +111,18 @@ def _coerce_str(p: Param, value: Any) -> str:
     return text
 
 
+def _coerce_text(p: Param, value: Any) -> str:
+    """Teks beberapa baris (isi file, perintah terminal): baris baru dan spasi dipertahankan persis."""
+    if not isinstance(value, str):
+        raise ActionError(f'Parameter "{p.name}" harus berupa teks.')
+    text = value.replace("\r\n", "\n").replace("\r", "\n")
+    if any(ord(c) < 32 and c not in "\n\t" for c in text):
+        raise ActionError(f'Parameter "{p.name}" berisi karakter tidak valid.')
+    if len(text) > p.max_len:
+        raise ActionError(f'Parameter "{p.name}" terlalu panjang (maksimal {p.max_len} karakter).')
+    return text
+
+
 def _coerce_enum(p: Param, value: Any) -> str:
     if isinstance(value, str) and value.strip().lower() in p.choices:
         return value.strip().lower()
@@ -145,9 +160,16 @@ def validate_args(spec: ActionSpec, raw: Any, now: datetime) -> dict:
     clean: dict = {}
     for p in spec.params:
         value = raw.get(p.name)
-        if value is None or (isinstance(value, str) and not value.strip() and p.kind != "str"):
+        if value is None or (isinstance(value, str) and not value.strip() and p.kind not in ("str", "text")):
             if p.required:
                 raise ActionError(f'Parameter "{p.name}" wajib diisi.')
+            continue
+        if p.kind == "text":
+            text = _coerce_text(p, value)
+            if not text.strip() and p.required:
+                raise ActionError(f'Parameter "{p.name}" wajib diisi.')
+            if text or not p.required:
+                clean[p.name] = text
             continue
         if p.kind == "int":
             clean[p.name] = _coerce_int(p, value)
@@ -379,6 +401,96 @@ def _wire_todo_add(a: dict) -> dict:
     return out
 
 
+# ── Proyek, file, terminal (workspace) ──────────────────────
+APP_LABELS = {"antigravity": "Antigravity", "vscode": "VS Code", "explorer": "File Explorer"}
+OPEN_APPS = ("antigravity", "vscode", "explorer")
+
+
+def _sum_project_list(args: dict, d: dict) -> str:
+    rows = _rows(d, "projects")
+    if not rows:
+        return "Belum ada proyek terdaftar. Tambahkan di Pengaturan Xena, tab Proyek."
+    return "Proyek terdaftar: " + ", ".join(clip(r.get("name", ""), 40) for r in rows) + "."
+
+
+def _sum_fs_list(args: dict, d: dict) -> str:
+    rows = _rows(d, "entries")
+    where = d.get("path") or "."
+    if not rows:
+        return f"Folder {clip(where, 80)} kosong."
+    lines = [f"{'[folder] ' if r.get('dir') else ''}{clip(r.get('name', ''), 80)}" for r in rows]
+    more = " (daftar dipotong)" if d.get("truncated") else ""
+    return f"Isi {clip(where, 80)}{more}:\n" + "\n".join(lines)
+
+
+def _sum_fs_find(args: dict, d: dict) -> str:
+    matches = [m for m in d.get("matches", []) if isinstance(m, str)]
+    if not matches:
+        return f'Tidak ada file yang cocok dengan "{clip(args.get("pattern", ""), 40)}".'
+    more = " (hasil dipotong, persempit pencarian)" if d.get("truncated") else ""
+    return f"{len(matches)} file ditemukan{more}:\n" + "\n".join(clip(m, 120) for m in matches)
+
+
+def _sum_fs_read(args: dict, d: dict) -> str:
+    cut = " (isi dipotong, file lebih panjang)" if d.get("truncated") else ""
+    return f"Isi {clip(d.get('path', args.get('path', '')), 80)}{cut}:\n{d.get('text', '')}"
+
+
+def _sum_project_open(args: dict, d: dict) -> str:
+    return f"Proyek {clip(d.get('project', args.get('project', '')), 40)} dibuka di {d.get('app', 'aplikasi')}."
+
+
+def _sum_app_open(args: dict, d: dict) -> str:
+    return f"{clip(d.get('name', args.get('name', '')), 40)} dibuka."
+
+
+def _sum_url_open(args: dict, d: dict) -> str:
+    return f"{clip(d.get('host', 'Halaman web'), 60)} dibuka di browser."
+
+
+def _sum_terminal(args: dict, d: dict) -> str:
+    out = d.get("output", "")
+    cut = "\n(keluaran dipotong)" if d.get("truncated") else ""
+    if d.get("timed_out"):
+        head = f"Perintah dihentikan karena lebih dari {d.get('seconds')} detik."
+    else:
+        head = f"Perintah selesai dengan kode {d.get('exit_code')}."
+    return f"{head}\n{out}{cut}" if out else f"{head} (tanpa keluaran)"
+
+
+def _sum_fs_write(args: dict, d: dict) -> str:
+    verb = "dibuat" if d.get("created") else "ditimpa"
+    return f"File {clip(d.get('path', args.get('path', '')), 80)} {verb} ({d.get('bytes', 0)} byte)."
+
+
+def _sum_fs_edit(args: dict, d: dict) -> str:
+    return f"File {clip(d.get('path', args.get('path', '')), 80)} diubah."
+
+
+def _sum_fs_delete(args: dict, d: dict) -> str:
+    return f"File {clip(d.get('path', args.get('path', '')), 80)} dihapus."
+
+
+def _sum_project_add(args: dict, d: dict) -> str:
+    return f'Folder {clip(d.get("path", args.get("path", "")), 80)} didaftarkan sebagai proyek "{clip(d.get("name", ""), 40)}".'
+
+
+def _d_project_open(a: dict) -> str:
+    return f"Buka proyek {clip(a['project'], 40)} di {APP_LABELS.get(a.get('app', 'antigravity'), 'aplikasi')}"
+
+
+def _d_terminal(a: dict) -> str:
+    return f"Jalankan perintah terminal di {clip(a['project'], 40)}"
+
+
+def _d_url(a: dict) -> str:
+    return f"Buka alamat web {clip(a['url'], 60)}"
+
+
+_PROJECT = Param("project", "str", "nama proyek terdaftar", max_len=60)
+_RELPATH = Param("path", "str", "alamat relatif di dalam proyek", max_len=260)
+_OPT_PATH = Param("path", "str", "subfolder relatif (kosong = folder proyek)", required=False, max_len=260)
+
 _LEVEL = Param("level", "int", "0-100", low=0, high=100)
 
 _SPECS = [
@@ -481,6 +593,86 @@ _SPECS = [
         "tandai tugas selesai; text = potongan kata dari isi tugas",
         _d_todo_complete, _sum_todo_complete,
         params=(Param("text", "str", "potongan isi tugas", max_len=200),),
+    ),
+    # Proyek dan file: Tier 1 (hanya membaca, hanya di folder proyek terdaftar)
+    ActionSpec(
+        "project.list", TIER_AUTO, WHERE_WORKSPACE,
+        "daftar proyek yang boleh dikerjakan Xena",
+        _d_const("Cek daftar proyek"), _sum_project_list,
+    ),
+    ActionSpec(
+        "fs.list", TIER_AUTO, WHERE_WORKSPACE,
+        "lihat isi satu folder di dalam proyek",
+        _d_const("Lihat isi folder proyek"), _sum_fs_list, params=(_PROJECT, _OPT_PATH), untrusted=True,
+    ),
+    ActionSpec(
+        "fs.find", TIER_AUTO, WHERE_WORKSPACE,
+        "cari file berdasarkan nama di dalam proyek (pattern: sebagian nama atau wildcard seperti *.py)",
+        _d_const("Cari file di proyek"), _sum_fs_find,
+        params=(_PROJECT, Param("pattern", "str", "sebagian nama atau wildcard", max_len=80), _OPT_PATH), untrusted=True,
+    ),
+    ActionSpec(
+        "fs.read", TIER_AUTO, WHERE_WORKSPACE,
+        "baca isi satu file teks kecil di dalam proyek (file rahasia seperti .env diblokir)",
+        _d_const("Baca file proyek"), _sum_fs_read, params=(_PROJECT, _RELPATH), untrusted=True,
+    ),
+    # Tier 2: membuka sesuatu di laptop
+    ActionSpec(
+        "project.open", TIER_ASK, WHERE_WORKSPACE,
+        "buka folder proyek di Antigravity (bawaan), vscode, atau explorer",
+        _d_project_open, _sum_project_open,
+        params=(_PROJECT, Param("app", "enum", "|".join(OPEN_APPS), required=False, choices=OPEN_APPS)),
+    ),
+    ActionSpec(
+        "app.open", TIER_ASK, WHERE_WORKSPACE,
+        "buka aplikasi bawaan Windows (notepad, kalkulator, paint, explorer, task manager, snipping tool)",
+        lambda a: f"Buka aplikasi {clip(a['name'], 40)}", _sum_app_open,
+        params=(Param("name", "str", "nama aplikasi", max_len=40),),
+    ),
+    ActionSpec(
+        "url.open", TIER_ASK, WHERE_WORKSPACE,
+        "buka alamat web (https://...) di browser",
+        _d_url, _sum_url_open, params=(Param("url", "str", "alamat web lengkap", max_len=300),),
+    ),
+    # Tier 3: mengubah komputer. Wajib izin manual tiap kali, dengan preview lengkap.
+    ActionSpec(
+        "project.add", TIER_ALWAYS_ASK, WHERE_WORKSPACE,
+        "daftarkan folder sebagai proyek baru; hanya bila pengguna sendiri menulis alamat lengkapnya di pesannya",
+        lambda a: "Daftarkan folder proyek baru", _sum_project_add,
+        params=(Param("path", "str", "alamat lengkap folder, persis seperti yang ditulis pengguna", max_len=260),),
+        clean_context=True,
+    ),
+    ActionSpec(
+        "terminal.run", TIER_ALWAYS_ASK, WHERE_WORKSPACE,
+        "jalankan perintah PowerShell di folder proyek (timeout detik 5-120, bawaan 30)",
+        _d_terminal, _sum_terminal, untrusted=True,
+        params=(
+            _PROJECT,
+            Param("command", "text", "perintah PowerShell", max_len=2000),
+            _OPT_PATH,
+            Param("timeout", "int", "detik", required=False, low=5, high=120),
+        ),
+    ),
+    ActionSpec(
+        "fs.write", TIER_ALWAYS_ASK, WHERE_WORKSPACE,
+        "buat file baru atau timpa file di dalam proyek dengan isi lengkap",
+        lambda a: f"Tulis file {clip(a['path'], 60)}", _sum_fs_write,
+        params=(_PROJECT, _RELPATH, Param("content", "text", "isi file lengkap", required=False, max_len=50_000)),
+    ),
+    ActionSpec(
+        "fs.edit", TIER_ALWAYS_ASK, WHERE_WORKSPACE,
+        "ubah file: ganti satu potongan teks (find, harus tepat satu kali ada di file) dengan teks baru (replace)",
+        lambda a: f"Ubah file {clip(a['path'], 60)}", _sum_fs_edit,
+        params=(
+            _PROJECT, _RELPATH,
+            Param("find", "text", "teks lama persis", max_len=5000),
+            Param("replace", "text", "teks pengganti", required=False, max_len=5000),
+        ),
+    ),
+    ActionSpec(
+        "fs.delete", TIER_ALWAYS_ASK, WHERE_WORKSPACE,
+        "hapus satu file di dalam proyek (bukan folder)",
+        lambda a: f"Hapus file {clip(a['path'], 60)}", _sum_fs_delete, params=(_PROJECT, _RELPATH),
     ),
 ]
 
