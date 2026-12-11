@@ -2,7 +2,7 @@ import type { XenaStatus } from "../../hooks/useXena";
 
 export interface XenaMessage {
   id: number;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "notice";
   text: string;
 }
 
@@ -18,6 +18,18 @@ export interface XenaApproval {
   danger?: string;
 }
 
+export interface BrainStatus {
+  mode: "cloud" | "ollama" | "none";
+  label: string;
+  /** true = belum ada otak AI dan pengguna belum menunda penyiapan. */
+  needsSetup: boolean;
+}
+
+export interface XenaNotice {
+  id: number;
+  text: string;
+}
+
 export interface XenaUiState {
   /** Menimpa status koneksi (dipakai simulasi). */
   override: XenaStatus | null;
@@ -25,6 +37,9 @@ export interface XenaUiState {
   transcript: string;
   messages: XenaMessage[];
   approval: XenaApproval | null;
+  brain: BrainStatus;
+  /** Pemberitahuan singkat yang tampil sementara di Now Bar. */
+  notice: XenaNotice | null;
 }
 
 export const initialUi: XenaUiState = {
@@ -32,18 +47,27 @@ export const initialUi: XenaUiState = {
   transcript: "",
   messages: [],
   approval: null,
+  brain: { mode: "none", label: "Menghubungkan…", needsSetup: false },
+  notice: null,
 };
 
 export type XenaAction =
   | { type: "override"; status: XenaStatus | null }
   | { type: "transcript"; text: string }
-  | { type: "message"; role: XenaMessage["role"]; text: string }
+  | { type: "message"; role: "user" | "assistant"; text: string }
+  | { type: "notice"; text: string }
+  | { type: "notice_clear"; id: number }
+  | { type: "brain"; brain: BrainStatus }
   | { type: "approval"; approval: XenaApproval }
   | { type: "approval_done"; id?: string }
   | { type: "reset" };
 
 const MAX_MESSAGES = 30;
 let nextId = 1;
+
+function append(state: XenaUiState, role: XenaMessage["role"], text: string): XenaMessage[] {
+  return [...state.messages, { id: nextId++, role, text }].slice(-MAX_MESSAGES);
+}
 
 export function xenaReducer(state: XenaUiState, action: XenaAction): XenaUiState {
   switch (action.type) {
@@ -52,17 +76,24 @@ export function xenaReducer(state: XenaUiState, action: XenaAction): XenaUiState
     case "transcript":
       return { ...state, transcript: action.text };
     case "message":
+      return { ...state, messages: append(state, action.role, action.text) };
+    case "notice":
       return {
         ...state,
-        messages: [...state.messages, { id: nextId++, role: action.role, text: action.text }].slice(-MAX_MESSAGES),
+        messages: append(state, "notice", action.text),
+        notice: { id: nextId++, text: action.text },
       };
+    case "notice_clear":
+      return state.notice?.id === action.id ? { ...state, notice: null } : state;
+    case "brain":
+      return { ...state, brain: action.brain };
     case "approval":
       return { ...state, approval: action.approval };
     case "approval_done":
       if (action.id && state.approval && state.approval.id !== action.id) return state;
       return { ...state, approval: null };
     case "reset":
-      return initialUi;
+      return { ...initialUi, brain: state.brain };
   }
 }
 
@@ -75,6 +106,18 @@ export function actionFromServer(msg: Record<string, unknown>): XenaAction | nul
       return (msg.role === "user" || msg.role === "assistant") && typeof msg.text === "string"
         ? { type: "message", role: msg.role, text: msg.text }
         : null;
+    case "notice":
+      return typeof msg.text === "string" ? { type: "notice", text: msg.text } : null;
+    case "brain_status":
+      if (msg.mode !== "cloud" && msg.mode !== "ollama" && msg.mode !== "none") return null;
+      return {
+        type: "brain",
+        brain: {
+          mode: msg.mode,
+          label: typeof msg.label === "string" ? msg.label : "",
+          needsSetup: msg.needs_setup === true,
+        },
+      };
     case "approval_request": {
       const a = msg as Partial<XenaApproval>;
       if (typeof a.id !== "string" || typeof a.title !== "string" || typeof a.preview !== "string") return null;

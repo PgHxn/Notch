@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, SendHorizontal } from "lucide-react";
+import { Mic, SendHorizontal, Settings } from "lucide-react";
 import type { XenaStatus } from "../../hooks/useXena";
 import XenaApprovalCard from "./XenaApprovalCard";
-import type { ApprovalDecision, XenaApproval, XenaMessage } from "./xenaState";
+import type { ApprovalDecision, BrainStatus, XenaApproval, XenaMessage } from "./xenaState";
 
 interface Props {
   status: XenaStatus;
+  brain: BrainStatus;
   messages: XenaMessage[];
   approval: XenaApproval | null;
   onSend: (text: string) => void;
   onDecision: (decision: ApprovalDecision) => void;
   onFocusChange: (focused: boolean) => void;
+  onOpenSettings: () => void;
+  onDismissSetup: () => void;
 }
 
 const STATUS_TEXT: Record<XenaStatus, string> = {
@@ -22,21 +25,33 @@ const STATUS_TEXT: Record<XenaStatus, string> = {
   awaiting_approval: "Menunggu izin",
 };
 
-export default function XenaPanel({ status, messages, approval, onSend, onDecision, onFocusChange }: Props) {
+export default function XenaPanel({
+  status,
+  brain,
+  messages,
+  approval,
+  onSend,
+  onDecision,
+  onFocusChange,
+  onOpenSettings,
+  onDismissSetup,
+}: Props) {
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
+  const thinking = status === "thinking";
+  const offline = status === "offline";
 
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, approval]);
+  }, [messages.length, approval, thinking]);
 
   // Pastikan kunci auto-collapse dilepas jika panel ditutup saat input masih fokus.
   useEffect(() => () => onFocusChange(false), [onFocusChange]);
 
   const submit = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || offline) return;
     onSend(text);
     setDraft("");
   };
@@ -46,15 +61,32 @@ export default function XenaPanel({ status, messages, approval, onSend, onDecisi
       <div className="xena-panel-bar">
         <span className="xena-status-dot" data-status={status} />
         <span className="xena-status-text">{STATUS_TEXT[status]}</span>
-        {/* Diisi indikator Cloud/Ollama di Step 3 */}
-        <span className="xena-brain-pill">Belum ada otak AI</span>
+        <span className={`xena-brain-pill mode-${offline ? "none" : brain.mode}`} title={brain.label}>
+          {offline ? "Server Xena belum jalan" : brain.label}
+        </span>
+        <button type="button" className="xena-gear" onClick={onOpenSettings} title="Pengaturan Xena" aria-label="Pengaturan Xena">
+          <Settings size={13} />
+        </button>
       </div>
 
       {approval ? (
         <XenaApprovalCard approval={approval} onDecision={onDecision} />
       ) : (
         <div className="xena-messages" ref={listRef}>
-          {messages.length === 0 ? (
+          {brain.needsSetup && !offline && (
+            <div className="xena-setup">
+              <span>Belum ada otak AI. Tambahkan provider atau pasang Ollama.</span>
+              <div className="xena-setup-actions">
+                <button type="button" className="xena-btn primary" onClick={onOpenSettings}>
+                  Atur Sekarang
+                </button>
+                <button type="button" className="xena-btn" onClick={onDismissSetup}>
+                  Nanti saja
+                </button>
+              </div>
+            </div>
+          )}
+          {messages.length === 0 && !brain.needsSetup ? (
             <div className="xena-empty">Halo, ada yang bisa saya bantu?</div>
           ) : (
             messages.map((m) => (
@@ -62,6 +94,13 @@ export default function XenaPanel({ status, messages, approval, onSend, onDecisi
                 {m.text}
               </div>
             ))
+          )}
+          {thinking && (
+            <div className="xena-msg assistant xena-typing" aria-label="Xena sedang berpikir">
+              <span />
+              <span />
+              <span />
+            </div>
           )}
         </div>
       )}
@@ -71,8 +110,8 @@ export default function XenaPanel({ status, messages, approval, onSend, onDecisi
           className="xena-input"
           type="text"
           value={draft}
-          placeholder="Ketik pesan untuk Xena…"
-          disabled={Boolean(approval)}
+          placeholder={offline ? "Server Xena belum jalan" : "Ketik pesan untuk Xena…"}
+          disabled={Boolean(approval) || offline}
           onChange={(e) => setDraft(e.target.value)}
           onFocus={() => onFocusChange(true)}
           onBlur={() => onFocusChange(false)}
@@ -86,7 +125,7 @@ export default function XenaPanel({ status, messages, approval, onSend, onDecisi
         <button
           type="button"
           className="xena-icon-btn send"
-          disabled={!draft.trim() || Boolean(approval)}
+          disabled={!draft.trim() || Boolean(approval) || offline}
           onClick={submit}
           aria-label="Kirim"
         >

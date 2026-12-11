@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useXena, type XenaStatus } from "../../hooks/useXena";
 import IslandCore from "../Island/IslandCore";
-import type { XenaSlot } from "../Island/xenaSlot";
+import type { IslandHost, XenaSlot } from "../Island/xenaSlot";
+import { executeAction } from "./actionExecutor";
 import XenaHudBar from "./XenaHudBar";
 import XenaOrbButton from "./XenaOrbButton";
 import XenaPanel from "./XenaPanel";
 import { actionFromServer, initialUi, xenaReducer, type ApprovalDecision } from "./xenaState";
 import "../../styles/xena.css";
 
+const NOTICE_MS = 4000;
+
 declare global {
   interface Window {
-    /** Alat uji manual (konsol DevTools). Dihapus saat izin sungguhan hidup di Step 4. */
+    /** Alat uji UI manual (konsol DevTools), hanya ada di mode dev. */
     __xenaSim?: Record<string, (...args: never[]) => void>;
   }
 }
@@ -19,16 +23,51 @@ declare global {
 export default function XenaShell() {
   const [ui, dispatch] = useReducer(xenaReducer, initialUi);
   const [inputFocused, setInputFocused] = useState(false);
+  const hostRef = useRef<IslandHost | null>(null);
+  const sendRef = useRef<(payload: object) => void>(() => {});
+
+  // Xena Core meminta notch menjalankan aksi (fitur native Windows-Island); hasilnya dikirim balik.
+  const runAction = useCallback(async (msg: Record<string, unknown>) => {
+    if (typeof msg.id !== "string" || typeof msg.action !== "string") return;
+    const result = await executeAction(msg.action, msg.args, { invoke, host: hostRef.current });
+    sendRef.current(
+      result.ok
+        ? { type: "action_result", id: msg.id, ok: true, data: result.data }
+        : { type: "action_result", id: msg.id, ok: false, error: result.error }
+    );
+  }, []);
 
   const { status: connStatus, send } = useXena(
-    useCallback((msg: Record<string, unknown>) => {
-      const action = actionFromServer(msg);
-      if (action) dispatch(action);
-    }, [])
+    useCallback(
+      (msg: Record<string, unknown>) => {
+        if (msg.type === "action_request") {
+          void runAction(msg);
+          return;
+        }
+        const action = actionFromServer(msg);
+        if (action) dispatch(action);
+      },
+      [runAction]
+    ),
+    "notch"
   );
+  sendRef.current = send;
+
+  const bindHost = useCallback((host: IslandHost | null) => {
+    hostRef.current = host;
+  }, []);
 
   const approval = ui.approval;
   const status: XenaStatus = approval ? "awaiting_approval" : ui.override ?? connStatus;
+  const connected = connStatus !== "offline";
+
+  // Pemberitahuan di Now Bar hilang sendiri.
+  const noticeId = ui.notice?.id;
+  useEffect(() => {
+    if (noticeId === undefined) return;
+    const timer = window.setTimeout(() => dispatch({ type: "notice_clear", id: noticeId }), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [noticeId]);
 
   const handleDecision = useCallback(
     (decision: ApprovalDecision) => {
@@ -47,8 +86,18 @@ export default function XenaShell() {
     [send]
   );
 
-  // Simulasi untuk verifikasi Step 2 (konsol DevTools): __xenaSim.approval2() dst.
+  const openSettings = useCallback(() => {
+    invoke("open_xena_settings").catch((err) => console.warn("Gagal membuka pengaturan Xena:", err));
+  }, []);
+
+  const dismissSetup = useCallback(() => {
+    send({ type: "settings_update", values: { onboarding_dismissed: true } });
+  }, [send]);
+
+  // Simulasi untuk verifikasi UI (konsol DevTools): __xenaSim.approval3() dst. Hanya mode dev;
+  // build rilis tidak membawanya. Kartu simulasi tidak punya id di server, jadi tombolnya tidak berefek.
   useEffect(() => {
+    if (!import.meta.env.DEV) return;
     const sim = {
       approval2: () =>
         dispatch({
@@ -69,6 +118,7 @@ export default function XenaShell() {
         }),
       status: (s: XenaStatus) => dispatch({ type: "override", status: s }),
       say: (text: string) => dispatch({ type: "transcript", text }),
+      notice: (text: string) => dispatch({ type: "notice", text }),
       clear: () => dispatch({ type: "reset" }),
     };
     window.__xenaSim = sim as unknown as Window["__xenaSim"];
@@ -77,29 +127,43 @@ export default function XenaShell() {
     };
   }, []);
 
-  const hudActive =
-    !approval && (status === "listening" || status === "thinking" || status === "speaking");
+  const noBrain = connected && ui.brain.mode === "none";
+  const hudActive = !approval && (status === "listening" || status === "thinking" || status === "speaking");
 
-  const slot: XenaSlot = useMemo(
-    () => ({
+  const slot: XenaSlot = useMemo(() => {
+    let hud = null;
+    if (ui.notice && !approval) {
+      hud = <XenaHudBar status="idle" transcript={ui.notice.text} quiet />;
+    } else if (hudActive) {
+      hud = <XenaHudBar status={status} transcript={ui.transcript} />;
+    }
+    return {
       panelTab: "xena",
-      renderOrb: ({ open, onToggle }) => <XenaOrbButton status={status} open={open} onToggle={onToggle} />,
+      renderOrb: ({ open, onToggle }) => (
+        <XenaOrbButton status={status} open={open} noBrain={noBrain} onToggle={onToggle} />
+      ),
       renderPanel: () => (
         <XenaPanel
           status={status}
+          brain={ui.brain}
           messages={ui.messages}
           approval={approval}
           onSend={handleSend}
           onDecision={handleDecision}
           onFocusChange={setInputFocused}
+          onOpenSettings={openSettings}
+          onDismissSetup={dismissSetup}
         />
       ),
-      hud: hudActive ? <XenaHudBar status={status} transcript={ui.transcript} /> : null,
+      hud,
       lock: Boolean(approval) || inputFocused,
       wantsOpen: Boolean(approval),
-    }),
-    [status, ui.messages, ui.transcript, approval, hudActive, inputFocused, handleSend, handleDecision]
-  );
+      bindHost,
+    };
+  }, [
+    status, noBrain, ui.brain, ui.messages, ui.transcript, ui.notice, approval, hudActive,
+    inputFocused, handleSend, handleDecision, openSettings, dismissSetup, bindHost,
+  ]);
 
   return <IslandCore ext={slot} />;
 }

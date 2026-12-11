@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "xena-settings-capability",
+  "description": "Capability jendela Pengaturan Xena (hanya build Full)",
+  "windows": ["xena-settings"],
+  "permissions": [
+    "core:default"
+  ]
+}

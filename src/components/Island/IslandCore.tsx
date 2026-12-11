@@ -91,6 +91,22 @@ export default function IslandCore({ ext }: { ext?: XenaSlot }) {
     )
   );
 
+  // Beri akses ke daftar Tugas untuk slot ext (aksi Xena). Selalu membaca state terbaru lewat ref.
+  const todoRef = useRef(todoApi);
+  todoRef.current = todoApi;
+  const bindHost = ext?.bindHost;
+  useEffect(() => {
+    if (!bindHost) return;
+    bindHost({
+      todos: {
+        list: () => todoRef.current.todos,
+        add: (input) => todoRef.current.add(input),
+        setDone: (id, done) => todoRef.current.update(id, { done }),
+      },
+    });
+    return () => bindHost(null);
+  }, [bindHost]);
+
   const [lyricsEnabled, setLyricsEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(LYRICS_STORAGE_KEY);

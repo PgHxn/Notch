@@ -19,12 +19,17 @@ interface XenaSession {
   token: string;
 }
 
+/** notch = jendela utama (menampilkan izin + menjalankan aksi); settings = jendela Pengaturan. */
+export type XenaRole = "notch" | "settings";
+
 // Koneksi WebSocket ke Xena Core lokal. Auto-reconnect ringan dengan backoff.
-export function useXena(onEvent?: (msg: Record<string, unknown>) => void) {
+export function useXena(onEvent?: (msg: Record<string, unknown>) => void, role?: XenaRole) {
   const [status, setStatus] = useState<XenaStatus>("offline");
   const wsRef = useRef<WebSocket | null>(null);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const roleRef = useRef(role);
+  roleRef.current = role;
 
   useEffect(() => {
     let disposed = false;
@@ -52,7 +57,7 @@ export function useXena(onEvent?: (msg: Record<string, unknown>) => void) {
       const ws = new WebSocket(`ws://127.0.0.1:${session.port}/ws`);
       wsRef.current = ws;
 
-      ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token: session.token }));
+      ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token: session.token, role: roleRef.current }));
       ws.onmessage = (ev) => {
         let msg: { type?: string; state?: string };
         try {

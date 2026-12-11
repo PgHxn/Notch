@@ -92,6 +92,10 @@ pub fn run() {
             commands::get_device_location,
             #[cfg(feature = "xena")]
             xena::xena_session,
+            #[cfg(feature = "xena")]
+            xena::open_xena_settings,
+            #[cfg(feature = "xena")]
+            xena::close_xena_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

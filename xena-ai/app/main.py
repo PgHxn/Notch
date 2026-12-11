@@ -1,15 +1,32 @@
 """Xena Core: server FastAPI + WebSocket lokal (hanya 127.0.0.1)."""
+from __future__ import annotations
+
 import asyncio
 import hmac
 import json
+import logging
 import os
 import secrets
 import socket
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from . import __version__, config
+from .actions.approvals import ApprovalBroker
+from .actions.bridge import IslandBridge
+from .actions.local import LocalActions
+from .actions.permissions import PermissionEngine, PermissionStore
+from .actions.runner import ActionRunner
+from .brain.router import BrainRouter, Reply
+from .hub import ROLE_NOTCH, Client, Hub, normalize_role
+from .secrets_store import KeyringSecretStore, SecretStore, SecretStoreError, provider_key_id
+from .settings_store import SettingsStore, clean_api_key, provider_from_input
+
+log = logging.getLogger("xena.main")
 
 # Origin webview Tauri (prod Windows, dev Vite). Halaman web lain ditolak.
 ALLOWED_ORIGINS = {
@@ -21,14 +38,246 @@ ALLOWED_ORIGINS = {
 }
 AUTH_TIMEOUT = 3.0
 CLOSE_UNAUTHORIZED = 4401
+MAX_USER_CHARS = 4000
 
-STATES = {"offline", "idle", "listening", "thinking", "speaking", "awaiting_approval"}
+
+@dataclass
+class Services:
+    settings: SettingsStore
+    secrets: SecretStore
+    router: BrainRouter
+    http: httpx.AsyncClient
+    permissions: PermissionStore
+
+    @classmethod
+    def build(cls) -> "Services":
+        settings = SettingsStore()
+        secrets_store = KeyringSecretStore()
+        http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0))
+        return cls(settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore())
 
 
-def create_app(token: str) -> FastAPI:
-    app = FastAPI(title="Xena Core", version=__version__, docs_url=None, redoc_url=None)
+def create_app(token: str, services: Services | None = None) -> FastAPI:
+    hub = Hub()
+    chat_lock = asyncio.Lock()
+    tasks: set[asyncio.Task] = set()
+    holder: dict[str, Services] = {}
+    engines: dict[str, PermissionEngine] = {}
+
+    async def set_waiting(waiting: bool) -> None:
+        await set_state("awaiting_approval" if waiting else "thinking")
+
+    broker = ApprovalBroker(hub.send_notch, on_waiting=set_waiting)
+    bridge = IslandBridge(hub.send_notch)
+
+    def wire(s: Services) -> Services:
+        """Pasang penjalan aksi (izin + notch) ke otak AI."""
+        engines["e"] = PermissionEngine(s.permissions, broker)
+        if s.router.actions is None:
+            s.router.actions = ActionRunner(engines["e"], bridge, LocalActions())
+        return s
+
+    def svc() -> Services:
+        if "s" not in holder:
+            holder["s"] = wire(Services.build())
+        return holder["s"]
+
+    def perms() -> PermissionEngine:
+        svc()
+        return engines["e"]
+
+    if services is not None:
+        holder["s"] = wire(services)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        for task in list(tasks):
+            task.cancel()
+        if "s" in holder:
+            await holder["s"].http.aclose()
+
+    app = FastAPI(title="Xena Core", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.xena_state = "idle"
 
+    async def set_state(state: str) -> None:
+        app.state.xena_state = state
+        await hub.broadcast({"type": "state", "state": state})
+
+    async def broadcast_brain() -> None:
+        status = await svc().router.status()
+        await hub.broadcast(status.payload())
+
+    # ── Chat ────────────────────────────────────────────────
+    async def run_chat(text: str) -> None:
+        async with chat_lock:
+            await set_state("thinking")
+            always_before: set[str] = set()
+            try:
+                always_before = svc().permissions.ids()
+                reply = await svc().router.reply(text)
+            except Exception:  # noqa: BLE001
+                log.exception("Chat gagal")
+                reply = Reply("Maaf, terjadi kesalahan saat memproses pesanmu.", "error")
+            for notice in reply.notices:
+                await hub.broadcast({"type": "notice", "text": notice})
+            await hub.broadcast({"type": "message", "role": "assistant", "text": reply.text})
+            # "Selalu izinkan" dari Kartu Izin mengubah daftar: segarkan tab Izin yang sedang terbuka.
+            if "s" in holder and holder["s"].permissions.ids() != always_before:
+                await hub.broadcast(perms().payload())
+            await set_state("idle")
+            await broadcast_brain()
+
+    async def on_user_message(client: Client, msg: dict) -> None:
+        text = msg.get("text")
+        if not isinstance(text, str) or not text.strip():
+            await client.send({"type": "error", "message": "Pesan kosong."})
+            return
+        task = asyncio.create_task(run_chat(text.strip()[:MAX_USER_CHARS]))
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
+    # ── Pengaturan ──────────────────────────────────────────
+    async def send_settings(client: Client, **extra) -> None:
+        payload = await svc().router.settings_payload()
+        payload.update(extra)
+        await client.send(payload)
+
+    async def on_settings_get(client: Client, msg: dict) -> None:
+        await send_settings(client)
+
+    async def on_provider_save(client: Client, msg: dict) -> None:
+        s = svc()
+        try:
+            data = msg.get("provider")
+            existing = {p.id for p in s.settings.settings.providers}
+            cfg = provider_from_input(data, existing)
+            new_key = msg.get("api_key")
+            if new_key not in (None, ""):
+                s.secrets.set(provider_key_id(cfg.id), clean_api_key(new_key))
+            elif msg.get("clear_key"):
+                s.secrets.delete(provider_key_id(cfg.id))
+            elif cfg.needs_key and not s.secrets.get(provider_key_id(cfg.id)):
+                raise ValueError("Kunci API wajib diisi untuk provider ini.")
+            s.settings.upsert_provider(cfg)
+        except (ValueError, SecretStoreError) as exc:
+            await client.send({"type": "error", "context": "provider_save", "message": str(exc)})
+            return
+        await send_settings(client, saved_id=cfg.id)
+        await broadcast_brain()
+
+    async def on_provider_delete(client: Client, msg: dict) -> None:
+        s = svc()
+        pid = msg.get("id")
+        if not isinstance(pid, str) or not s.settings.delete_provider(pid):
+            await client.send({"type": "error", "context": "provider_delete", "message": "Provider tidak ditemukan."})
+            return
+        try:
+            s.secrets.delete(provider_key_id(pid))
+        except SecretStoreError:
+            log.warning("Kunci provider %s tidak bisa dihapus dari penyimpanan aman", pid)
+        await send_settings(client)
+        await broadcast_brain()
+
+    async def on_provider_select(client: Client, msg: dict) -> None:
+        try:
+            svc().settings.select(str(msg.get("id")))
+        except ValueError as exc:
+            await client.send({"type": "error", "context": "provider_select", "message": str(exc)})
+            return
+        await send_settings(client)
+        await broadcast_brain()
+
+    async def on_settings_update(client: Client, msg: dict) -> None:
+        try:
+            svc().settings.update(msg.get("values") or {})
+        except ValueError as exc:
+            await client.send({"type": "error", "context": "settings_update", "message": str(exc)})
+            return
+        await send_settings(client)
+        await broadcast_brain()
+
+    async def on_provider_test(client: Client, msg: dict) -> None:
+        s = svc()
+        request_id = msg.get("request_id")
+        try:
+            data = msg.get("provider")
+            existing = {p.id for p in s.settings.settings.providers}
+            cfg = provider_from_input(data, existing)
+            api_key = msg.get("api_key")
+            api_key = clean_api_key(api_key) if api_key not in (None, "") else s.secrets.get(provider_key_id(cfg.id))
+        except (ValueError, SecretStoreError) as exc:
+            await client.send(
+                {"type": "provider_test_result", "request_id": request_id, "ok": False, "message": str(exc), "models": []}
+            )
+            return
+        result = await s.router.test_provider(cfg, api_key)
+        await client.send(
+            {
+                "type": "provider_test_result",
+                "request_id": request_id,
+                "ok": result.ok,
+                "message": result.message,
+                "models": result.models,
+                "model_ok": result.model_ok,
+            }
+        )
+
+    async def on_ollama_detect(client: Client, msg: dict) -> None:
+        await send_settings_forced(client)
+        await broadcast_brain()
+
+    async def send_settings_forced(client: Client) -> None:
+        payload = await svc().router.settings_payload(force_ollama=True)
+        await client.send(payload)
+
+    async def on_ram_free(client: Client, msg: dict) -> None:
+        freed = await svc().router.free_ram()
+        await client.send({"type": "ram_freed", "models": freed})
+        await send_settings(client)
+
+    # ── Izin & aksi ─────────────────────────────────────────
+    # Hanya jendela notch yang boleh menjawab Kartu Izin dan mengirim hasil aksi.
+    async def on_approval_response(client: Client, msg: dict) -> None:
+        if client.role == ROLE_NOTCH:
+            broker.resolve(msg.get("id"), msg.get("decision"))
+
+    async def on_action_result(client: Client, msg: dict) -> None:
+        if client.role == ROLE_NOTCH:
+            bridge.resolve(msg.get("id"), msg.get("ok"), msg.get("data"), msg.get("error"))
+
+    async def on_permissions_get(client: Client, msg: dict) -> None:
+        await client.send(perms().payload())
+
+    async def on_permission_set(client: Client, msg: dict) -> None:
+        action_id = msg.get("id")
+        if not isinstance(action_id, str) or not perms().set_always(action_id, msg.get("always") is True):
+            await client.send({"type": "error", "context": "permission_set", "message": "Aksi tidak bisa diubah izinnya."})
+            return
+        await hub.broadcast(perms().payload())
+
+    async def on_permissions_clear(client: Client, msg: dict) -> None:
+        svc().permissions.clear()
+        await hub.broadcast(perms().payload())
+
+    handlers = {
+        "user_message": on_user_message,
+        "settings_get": on_settings_get,
+        "provider_save": on_provider_save,
+        "provider_delete": on_provider_delete,
+        "provider_select": on_provider_select,
+        "settings_update": on_settings_update,
+        "provider_test": on_provider_test,
+        "ollama_detect": on_ollama_detect,
+        "ram_free": on_ram_free,
+        "approval_response": on_approval_response,
+        "action_result": on_action_result,
+        "permissions_get": on_permissions_get,
+        "permission_set": on_permission_set,
+        "permissions_clear": on_permissions_clear,
+    }
+
+    # ── Endpoint ────────────────────────────────────────────
     @app.get("/health")
     async def health():
         return {"status": "ok", "version": __version__}
@@ -45,38 +294,52 @@ def create_app(token: str) -> FastAPI:
         await ws.accept()
 
         # Token dikirim sebagai pesan pertama (bukan di URL, agar tidak masuk log).
+        role = normalize_role(None)
         try:
             raw = await asyncio.wait_for(ws.receive_text(), timeout=AUTH_TIMEOUT)
             msg = json.loads(raw)
             supplied = msg.get("token", "") if msg.get("type") == "auth" else ""
+            role = normalize_role(msg.get("role"))
         except (asyncio.TimeoutError, ValueError, WebSocketDisconnect, AttributeError):
             supplied = ""
         if not (isinstance(supplied, str) and hmac.compare_digest(supplied, token)):
             await ws.close(code=CLOSE_UNAUTHORIZED)
             return
 
-        await ws.send_json({"type": "ready", "state": app.state.xena_state, "version": __version__})
+        client = Client(ws, role)
+        hub.add(client)
+        log.info("Klien terhubung: %s", client.role)
         try:
+            await client.send({"type": "ready", "state": app.state.xena_state, "version": __version__})
+            await client.send((await svc().router.status()).payload())
             while True:
                 try:
                     msg = json.loads(await ws.receive_text())
                 except ValueError:
-                    await ws.send_json({"type": "error", "message": "pesan bukan JSON"})
+                    await client.send({"type": "error", "message": "pesan bukan JSON"})
                     continue
                 kind = msg.get("type") if isinstance(msg, dict) else None
                 if kind == "ping":
-                    await ws.send_json({"type": "pong"})
+                    await client.send({"type": "pong"})
                 elif kind == "get_state":
-                    await ws.send_json({"type": "state", "state": app.state.xena_state})
-                elif kind == "user_message":
-                    # Sementara: otak AI baru ada di Step 3.
-                    await ws.send_json(
-                        {"type": "message", "role": "assistant", "text": "Otak AI belum disiapkan. Atur provider di pengaturan Xena."}
-                    )
+                    await client.send({"type": "state", "state": app.state.xena_state})
+                elif kind in handlers:
+                    try:
+                        await handlers[kind](client, msg)
+                    except Exception:  # noqa: BLE001
+                        log.exception("Handler %s gagal", kind)
+                        await client.send({"type": "error", "message": "Terjadi kesalahan di Xena Core."})
                 else:
-                    await ws.send_json({"type": "error", "message": f"tipe tidak dikenal: {kind}"})
+                    await client.send({"type": "error", "message": f"tipe tidak dikenal: {kind}"})
         except WebSocketDisconnect:
             pass
+        finally:
+            hub.discard(client)
+            log.info("Klien terputus: %s", client.role)
+            if client.role == ROLE_NOTCH and not hub.has_notch():
+                # Tanpa notch, izin dan aksi yang menunggu tidak akan pernah terjawab.
+                broker.cancel_all()
+                bridge.fail_all()
 
     return app
 
@@ -88,6 +351,7 @@ def _free_port() -> int:
 
 
 def run() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     token = os.environ.get("XENA_TOKEN") or secrets.token_urlsafe(32)
     port = int(os.environ.get("XENA_PORT", "0")) or _free_port()
     config.write_session(port, token)

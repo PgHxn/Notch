@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from "react";
+import { useXena } from "../../../hooks/useXena";
+import PermissionsTab from "./PermissionsTab";
+import ProvidersTab from "./ProvidersTab";
+import {
+  parsePermissions,
+  parseSettings,
+  parseTestResult,
+  type PermissionsPayload,
+  type SettingsPayload,
+  type TestResult,
+} from "./types";
+
+type TabId = "brain" | "permissions";
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: "brain", label: "Otak AI" },
+  { id: "permissions", label: "Izin" },
+];
+
+// Jendela Pengaturan Xena (window Tauri terpisah). Tab lain menyusul di step masing-masing.
+export default function XenaSettingsWindow() {
+  const [tab, setTab] = useState<TabId>("brain");
+  const [settings, setSettings] = useState<SettingsPayload | null>(null);
+  const [permissions, setPermissions] = useState<PermissionsPayload | null>(null);
+  const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [savedTick, setSavedTick] = useState(0);
+  const [error, setError] = useState<{ context: string; message: string } | null>(null);
+  const [freedNote, setFreedNote] = useState<string | null>(null);
+
+  const onEvent = useCallback((msg: Record<string, unknown>) => {
+    switch (msg.type) {
+      case "settings": {
+        const parsed = parseSettings(msg);
+        if (parsed) {
+          setSettings(parsed);
+          setError(null);
+        }
+        if (typeof msg.saved_id === "string") setSavedTick((t) => t + 1);
+        break;
+      }
+      case "permissions": {
+        const parsed = parsePermissions(msg);
+        if (parsed) setPermissions(parsed);
+        break;
+      }
+      case "provider_test_result": {
+        const parsed = parseTestResult(msg);
+        if (parsed) setTestResult(parsed);
+        break;
+      }
+      case "error":
+        if (typeof msg.message === "string") {
+          setError({ context: typeof msg.context === "string" ? msg.context : "", message: msg.message });
+        }
+        break;
+      case "ram_freed": {
+        const names = Array.isArray(msg.models) ? (msg.models as string[]) : [];
+        setFreedNote(names.length ? `RAM dibebaskan: ${names.join(", ")}` : "Tidak ada model yang sedang termuat.");
+        break;
+      }
+    }
+  }, []);
+
+  const { status, send } = useXena(onEvent, "settings");
+  const connected = status !== "offline";
+
+  useEffect(() => {
+    if (!connected) return;
+    send({ type: "settings_get" });
+    send({ type: "permissions_get" });
+  }, [connected, send]);
+
+  useEffect(() => {
+    if (!freedNote) return;
+    const timer = window.setTimeout(() => setFreedNote(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [freedNote]);
+
+  const title = TABS.find((t) => t.id === tab)?.label ?? "";
+
+  return (
+    <div className="xena-settings-root">
+      <aside className="xena-settings-rail">
+        <div className="xena-settings-brand">
+          <span className="xena-orb-core" />
+          <strong>Xena</strong>
+        </div>
+        <nav>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`xena-rail-item${tab === t.id ? " active" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div className="xena-settings-conn">
+          <span className="xena-status-dot" data-status={connected ? "idle" : "offline"} />
+          {connected ? "Terhubung" : "Terputus"}
+        </div>
+      </aside>
+
+      <main className="xena-settings-main">
+        <h1>{title}</h1>
+        {tab === "brain" &&
+          (settings ? (
+            <ProvidersTab
+              settings={settings}
+              send={send}
+              testResult={testResult}
+              savedTick={savedTick}
+              error={error}
+              freedNote={freedNote}
+              connected={connected}
+            />
+          ) : (
+            <div className="xena-set-empty">
+              {connected ? "Memuat pengaturan…" : "Server Xena belum jalan. Jalankan dulu, lalu pengaturan akan terisi."}
+            </div>
+          ))}
+        {tab === "permissions" && <PermissionsTab permissions={permissions} send={send} connected={connected} />}
+      </main>
+    </div>
+  );
+}

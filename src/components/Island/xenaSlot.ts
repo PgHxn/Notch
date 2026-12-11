@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
+import type { TodoItem, TodoPriority } from "../../types";
+
+/**
+ * Akses ke state milik IslandCore yang tidak bisa dijangkau dari luar (mis. daftar Tugas yang
+ * hidup di hook React). Diisi IslandCore lewat `bindHost`.
+ */
+export interface IslandHost {
+  todos: {
+    list: () => TodoItem[];
+    add: (input: { text: string; priority: TodoPriority; due: number | null; hasTime: boolean }) => void;
+    setDone: (id: string, done: boolean) => void;
+  };
+}
 
 /**
  * Titik sambung UI Xena ke IslandCore. Hanya tipe (dihapus saat build), jadi build Lite
- * tidak membawa apa pun. Build Full mengirim objek ini lewat prop `xena`.
+ * tidak membawa apa pun. Build Full mengirim objek ini lewat prop `ext`.
  */
 export interface XenaSlot {
   /** Kunci ukuran jendela & data-tab saat panel terbuka (dikenali Rust). */
@@ -17,4 +30,6 @@ export interface XenaSlot {
   lock: boolean;
   /** true = ada Kartu Izin: poni dipaksa terbuka di panel Xena. */
   wantsOpen: boolean;
+  /** IslandCore memberi akses ke state-nya saat terpasang dan `null` saat dilepas. */
+  bindHost: (host: IslandHost | null) => void;
 }
