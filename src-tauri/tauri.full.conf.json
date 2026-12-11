@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeDevCommand": "pnpm dev --mode full",
+    "beforeBuildCommand": "pnpm build --mode full"
+  }
+}

@@ -1,0 +1,1798 @@
+/* ============================================================
+   Windows Island — Samsung One UI 9 Notch & Now Bar Styles
+   Frosted Dark surfaces, Samsung Blue (#3e91ff), super-rounded
+   pill geometry, zero outer shadow (1:1 Tauri window fit)
+   ============================================================ */
+
+/* ── Reset & Base ─────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  font-family: var(--font-family);
+  background: transparent;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+
+/* ── App Root & Backdrop ───────────────────────────────────── */
+.app-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 0;
+  pointer-events: none;
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.app-root[data-state="expanded"] {
+  pointer-events: all;
+  background: transparent !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ONE UI 9 NOTCH CONTAINER (Frosted Dark Shell)
+   Mengikuti ukuran window Tauri 1:1 (animasi morph 120fps di native Rust)
+   ═══════════════════════════════════════════════════════════ */
+.poni-notch-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-notch);
+  border: 1px solid var(--hairline);
+  border-top: none; /* flush to screen top bezel */
+  pointer-events: all;
+  cursor: pointer;
+  overflow: hidden;
+  transform-origin: top center;
+  background-clip: padding-box;
+  box-shadow: var(--oneui-rim-bottom);
+
+  transition:
+    transform 0.2s var(--ease-hardware),
+    opacity 0.18s ease,
+    border-radius 0.24s var(--ease-hardware),
+    border-color 0.2s ease;
+}
+
+/* ── Smart Auto-Minggir (Dodge ke Bezel Atas saat klik di belakang notch) ── */
+.poni-notch-container[data-state="idle"][data-dodged="true"] {
+  transform: translate3d(0, calc(-100% + 4px), 0);
+  opacity: 0.78;
+  pointer-events: none;
+  border-color: rgba(147, 197, 253, 0.34);
+  box-shadow: inset 0 -1px 0 rgba(62, 145, 255, 0.55);
+}
+
+.poni-notch-container[data-state="idle"] .notch-closed {
+  transition: opacity 0.14s ease;
+}
+
+.poni-notch-container[data-state="idle"][data-dodged="true"] .notch-closed {
+  opacity: 0;
+}
+
+/* ── Closed State (One UI 9 Now Bar di Bezel Atas) ────────── */
+.poni-notch-container[data-state="idle"] {
+  border-radius: 0 0 var(--radius-nowbar) var(--radius-nowbar);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.11);
+}
+
+/* ── Hidden Mode (Alt + N: Cinema / Video Mode) ───────────── */
+.poni-notch-container[data-hidden="true"] {
+  transform: translateY(-110%) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  box-shadow: none !important;
+  transition:
+    transform 0.3s var(--ease-hardware),
+    opacity 0.2s ease !important;
+}
+
+.poni-notch-container[data-state="idle"]:hover {
+  border-color: var(--hairline-strong);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* ── HUD Active State (Borderless Pill Slider / Toggle) ────── */
+.poni-notch-container[data-state="idle"][data-hud="active"] {
+  border-radius: 0 0 21px 21px;
+  border-color: var(--hairline-strong);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* ── HUD Notification State (One UI 9 Brief Pop-up) ───────── */
+.poni-notch-container[data-state="idle"][data-hud="notification"] {
+  border-radius: 0 0 22px 22px;
+  border-color: var(--hairline-strong);
+  background: var(--surface-notch);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+
+.poni-notch-container[data-state="idle"][data-hud="notification"]:hover {
+  border-color: rgba(62, 145, 255, 0.45);
+  box-shadow: inset 0 -1px 0 rgba(62, 145, 255, 0.32);
+}
+
+/* ── Notch HUD Base Layout ────────────────────────────────── */
+.notch-hud-view {
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: poni-hud-spring-in 0.18s var(--ease-hardware);
+}
+
+@keyframes poni-hud-spring-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── One UI 9 Borderless Thick Pill Slider HUD ────────────── */
+.notch-hud-view.oneui-pill-hud {
+  padding: 0 8px;
+}
+
+.oneui-hud-pill-track {
+  width: 100%;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline-subtle);
+  position: relative;
+  overflow: hidden;
+}
+
+.oneui-hud-pill-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--radius-pill);
+  transition: width 0.1s linear;
+}
+
+.oneui-hud-pill-fill.volume {
+  background: var(--accent-primary);
+}
+
+.oneui-hud-pill-fill.brightness {
+  background: #e59a1a;
+}
+
+.oneui-hud-pill-fill.microphone {
+  background: var(--status-success);
+}
+
+.oneui-hud-pill-fill.muted {
+  background: var(--status-danger);
+}
+
+.oneui-hud-pill-overlay {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.oneui-hud-pill-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.oneui-hud-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+.oneui-hud-pill-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  white-space: nowrap;
+}
+
+.oneui-hud-pill-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  flex-shrink: 0;
+}
+
+.oneui-hud-pill-value.muted {
+  color: #fca5a5;
+}
+
+/* ── One UI 9 Toggle Confirmation HUD ─────────────────────── */
+.notch-hud-view.toggle {
+  padding: 0 12px;
+}
+
+.notch-hud-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.notch-hud-toggle-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.notch-hud-toggle-icon.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.notch-hud-toggle-icon.inactive {
+  background: var(--surface-elevated);
+  border-color: var(--hairline);
+  color: var(--ink-muted);
+}
+
+.notch-hud-toggle-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notch-hud-toggle-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.notch-hud-toggle-sub {
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notch-hud-toggle-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.notch-hud-toggle-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  padding: 2.5px 9px;
+  letter-spacing: 0.03em;
+}
+
+.notch-hud-toggle-badge.active {
+  background: var(--accent-primary-dim);
+  color: var(--accent-primary-ink);
+  border: 1px solid var(--accent-primary-border);
+}
+
+.notch-hud-toggle-badge.inactive {
+  background: var(--surface-elevated);
+  color: var(--ink-muted);
+  border: 1px solid var(--hairline);
+}
+
+.notch-hud-toggle-badge.info {
+  background: var(--surface-elevated);
+  color: var(--ink-secondary);
+  border: 1px solid var(--hairline);
+}
+
+/* ── One UI 9 Brief Pop-up Notification HUD ───────────────── */
+.notch-hud-view.notification {
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.notch-hud-notif-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.notch-hud-notif-icon-wrap {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  position: relative;
+}
+
+.notch-hud-notif-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.notch-hud-notif-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notch-hud-notif-app {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notch-hud-notif-badge {
+  font-size: 9.5px;
+  color: var(--ink-muted);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.notch-hud-notif-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+}
+
+/* ── Closed Notch Drag-over Feedback ──────────────────────── */
+.notch-closed-dragging {
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent-primary-dim);
+  border: 1px dashed var(--accent-primary-border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-nowbar) var(--radius-nowbar);
+}
+
+.notch-drag-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-primary-ink);
+}
+
+.notch-drag-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+/* ── One UI 9 Now Bar Layout (Closed) ─────────────────────── */
+.notch-closed {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notch-closed-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.notch-time {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Unread Notification Pill Badge in Now Bar ────────────── */
+.notch-idle-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  background: var(--accent-primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease;
+  user-select: none;
+}
+
+.notch-idle-notif-badge:hover {
+  background: var(--accent-primary-hover);
+}
+
+.notch-idle-notif-badge:active {
+  transform: scale(0.95);
+}
+
+.notch-idle-notif-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.notch-idle-notif-count {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.notch-closed-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 128px;
+  z-index: 1;
+}
+
+.notch-music-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 128px;
+}
+
+.nowbar-mini-art {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Subtitle Container */
+.notch-subtitle-container {
+  overflow: hidden;
+  position: relative;
+  max-width: 104px;
+  display: flex;
+  align-items: center;
+}
+
+/* Synced Lyrics Container in Now Bar */
+.notch-closed-right.with-lyrics {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin-left: 12px;
+  justify-content: flex-end;
+}
+
+.notch-music-status.wide-lyrics-mode {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notch-lyrics-container {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 2px 2px 2px 0;
+  mask-image: linear-gradient(to right, black 0%, black calc(100% - 10px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 10px), transparent 100%);
+}
+
+.notch-lyric-active {
+  width: 100%;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.notch-lyric-active.singleline {
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  animation: lyricFadeIn 0.2s var(--ease-hardware);
+}
+
+@keyframes lyricFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.notch-music-status.playing .notch-subtitle-container {
+  mask-image: linear-gradient(to right, transparent 0%, black 5px, black calc(100% - 5px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 5px, black calc(100% - 5px), transparent 100%);
+}
+
+/* Continuous Running Marquee Loop */
+.notch-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: notch-subtitle-loop 11s linear infinite;
+}
+
+.notch-music-status:hover .notch-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes notch-subtitle-loop {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.notch-track-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.notch-track-sep {
+  font-size: 10px;
+  color: var(--ink-muted);
+  margin: 0 4px;
+}
+
+.notch-track-gap {
+  display: inline-block;
+  width: 24px;
+}
+
+.notch-artist-text {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+/* Paused State */
+.notch-pause-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+  background: var(--surface-elevated);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.notch-track-paused-text {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 104px;
+}
+
+.notch-artist-dim {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+/* 3-Bar Live Audio Visualizer (Official Samsung Blue) */
+.mini-visualizer {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  flex-shrink: 0;
+}
+
+.v-bar {
+  display: block;
+  width: 2px;
+  height: 10px;
+  background: var(--accent-primary);
+  border-radius: var(--radius-pill);
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: v-bounce 0.85s ease-in-out infinite alternate;
+}
+
+.v-bar.bar-1 { transform: scaleY(0.4); animation-delay: 0.1s; }
+.v-bar.bar-2 { transform: scaleY(0.9); animation-delay: 0.3s; }
+.v-bar.bar-3 { transform: scaleY(0.6); animation-delay: 0.2s; }
+
+@keyframes v-bounce {
+  0%   { transform: scaleY(0.3); }
+  100% { transform: scaleY(1); }
+}
+
+.notch-idle-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.notch-status-badge,
+.notch-status-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notch-status-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--hairline-strong);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   OPEN / EXPANDED NOTCH (ONE UI 9 FROSTED PANEL)
+   Dynamic per-tab sizing: 1:1 with smooth-animated Tauri window
+   ═══════════════════════════════════════════════════════════ */
+.poni-notch-container[data-state="expanded"] {
+  border-radius: 0 0 var(--radius-shell) var(--radius-shell);
+  cursor: default;
+  border-color: var(--hairline-strong);
+  box-shadow: var(--oneui-rim-bottom);
+}
+
+.poni-notch-container[data-tab="notif"] .poni-module-content,
+.poni-notch-container[data-tab="notif-full"] .poni-module-content {
+  justify-content: flex-start !important;
+}
+
+.poni-expanded-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  transform-origin: top center;
+  animation: poni-card-appear 0.24s var(--ease-hardware) both;
+}
+
+@keyframes poni-card-appear {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.poni-module-content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  padding: 1px 0;
+}
+
+/* ── Directional Page Slide Stage (One UI 9 ViewPager) ─────── */
+.poni-page-stage {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.poni-notch-container[data-tab="notif"] .poni-page-stage,
+.poni-notch-container[data-tab="notif-full"] .poni-page-stage {
+  justify-content: flex-start;
+}
+
+.poni-page-stage.dir-forward {
+  animation: poni-page-slide-from-right 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.poni-page-stage.dir-backward {
+  animation: poni-page-slide-from-left 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.poni-page-stage.dir-none {
+  animation: poni-page-appear 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes poni-page-slide-from-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes poni-page-slide-from-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes poni-page-appear {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ── One UI 9 Segmented Pill Tab Rail (dengan Sliding Indicator) ── */
+.poni-tabs-header {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+  width: 100%;
+}
+
+.poni-tabs-list {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2.5px;
+  background: var(--surface-card);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--oneui-rim-top);
+}
+
+.poni-tab-slider {
+  position: absolute;
+  top: 2.5px;
+  bottom: 2.5px;
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+}
+
+.poni-tab-slider.animate {
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.poni-tab-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  padding: 3.5px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  transition:
+    background 0.18s ease,
+    color 0.22s ease,
+    transform 0.14s var(--ease-hardware);
+  white-space: nowrap;
+}
+
+.poni-tab-btn:hover {
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.poni-tab-btn:active {
+  transform: scale(0.96);
+}
+
+.poni-tab-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.poni-tab-btn.active {
+  color: #ffffff;
+  background: transparent;
+  font-weight: 600;
+}
+
+.poni-tab-btn.active:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.poni-tab-unread-pill {
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--accent-primary);
+  color: #ffffff;
+  padding: 0.5px 5px;
+  border-radius: var(--radius-pill);
+  line-height: 1.3;
+  margin-left: 1px;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.24s ease, color 0.24s ease;
+}
+
+.poni-tab-btn.active .poni-tab-unread-pill {
+  background: #ffffff;
+  color: var(--accent-primary);
+}
+
+.poni-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.poni-tab-btn.active .poni-tab-icon {
+  transform: scale(1.07);
+}
+
+/* ── One UI 9 Now Brief Footer Strip ──────────────────────── */
+.poni-footer-strip {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 2px 0;
+  margin-top: auto;
+  border-top: 1px solid var(--hairline-subtle);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.poni-footer-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 78%;
+  padding: 2px 8px 2px 6px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.poni-footer-weather:hover {
+  background: var(--surface-card);
+  color: var(--ink-primary);
+}
+
+.poni-footer-weather-ext {
+  flex-shrink: 0;
+  opacity: 0.52;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.poni-footer-weather:hover .poni-footer-weather-ext {
+  opacity: 0.95;
+  transform: translate(1px, -1px);
+}
+
+.poni-footer-temp {
+  font-weight: 600;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.poni-footer-loc {
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.poni-footer-cond {
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poni-footer-shortcut {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  flex-shrink: 0;
+}
+
+.poni-footer-shortcut:hover {
+  background: var(--surface-hover);
+  border-color: var(--hairline-strong);
+  color: var(--ink-primary);
+}
+
+.poni-footer-shortcut:active {
+  background: var(--surface-active);
+}
+
+.poni-footer-shortcut:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ONE UI 9 BOTTOM LAYERED WAVE (Now Bar & Expanded Backdrop)
+   Positioned strictly behind foreground text (z-index: 0),
+   zero impact on minimized notch dimensions
+   ═══════════════════════════════════════════════════════════ */
+.oneui-nowbar-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  contain: layout paint style;
+  transform: translateZ(0);
+  transform-origin: bottom center;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 3%,
+    rgba(0, 0, 0, 0.45) 18%,
+    black 38%,
+    black 62%,
+    rgba(0, 0, 0, 0.45) 82%,
+    transparent 97%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 3%,
+    rgba(0, 0, 0, 0.45) 18%,
+    black 38%,
+    black 62%,
+    rgba(0, 0, 0, 0.45) 82%,
+    transparent 97%
+  );
+  transition:
+    opacity 0.35s var(--ease-hardware),
+    transform 0.35s var(--ease-hardware),
+    height 0.3s var(--ease-hardware);
+}
+
+/* Minimized Now Bar: compact, sits cleanly behind text */
+.oneui-nowbar-wave.mini {
+  height: 14px;
+}
+
+.oneui-nowbar-wave.mini.resting {
+  opacity: 0.38;
+  transform: scaleY(0.62);
+}
+
+.oneui-nowbar-wave.mini.playing {
+  opacity: 0.92;
+  transform: scaleY(1);
+}
+
+/* Maximized Notch: larger layered wave rising softly along bottom edge */
+.oneui-nowbar-wave.expanded {
+  height: 44px;
+}
+
+.oneui-nowbar-wave.expanded.emphasized {
+  height: 56px;
+}
+
+.oneui-nowbar-wave.expanded.resting {
+  opacity: 0.45;
+  transform: scaleY(0.72);
+}
+
+.oneui-nowbar-wave.expanded.playing {
+  opacity: 0.96;
+  transform: scaleY(1);
+}
+
+.oneui-wave-svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+}
+
+/* Multi-speed liquid wave motion (50% periodic shift) */
+.oneui-nowbar-wave.playing .oneui-wave-svg.layer-1 {
+  animation: oneui-wave-flow-left 9.5s linear infinite;
+}
+
+.oneui-nowbar-wave.playing .oneui-wave-svg.layer-2 {
+  animation: oneui-wave-flow-right 6.8s linear infinite;
+}
+
+.oneui-nowbar-wave.playing .oneui-wave-svg.layer-3 {
+  animation: oneui-wave-flow-left 5.2s linear infinite;
+}
+
+/* Ultra-calm slow drift when resting/idle */
+.oneui-nowbar-wave.resting .oneui-wave-svg.layer-1 {
+  animation: oneui-wave-flow-left 22s linear infinite;
+}
+
+.oneui-nowbar-wave.resting .oneui-wave-svg.layer-2 {
+  animation: oneui-wave-flow-right 18s linear infinite;
+}
+
+.oneui-nowbar-wave.resting .oneui-wave-svg.layer-3 {
+  animation: oneui-wave-flow-left 15s linear infinite;
+}
+
+@keyframes oneui-wave-flow-left {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes oneui-wave-flow-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ONE UI WEATHER DYNAMIC BACKDROP (Sky + Horizon Sea & Hills)
+   - Idle (mini): fokus langit cuaca agar kondisi langsung terlihat
+   - Expanded (non-Musik): langit + awan/matahari/hujan/bintang + laut & bukit
+   ═══════════════════════════════════════════════════════════ */
+.oneui-weather-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  contain: layout paint style;
+  transform: translateZ(0);
+  animation: owb-fade-in 0.26s var(--ease-hardware) both;
+}
+
+@keyframes owb-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.owb-sky {
+  position: absolute;
+  inset: 0;
+  transition: background 0.55s ease;
+}
+
+/* ── 8 Palet Langit Samsung One UI Weather ── */
+.oneui-weather-bg.scene-sunny-cloudy .owb-sky {
+  background: linear-gradient(180deg, #217ce0 0%, #43a1f2 46%, #74c2f8 78%, #5ab3d9 100%);
+}
+
+.oneui-weather-bg.scene-hot-sunny .owb-sky {
+  background: linear-gradient(180deg, #1775db 0%, #3e9ef0 44%, #7ac6f5 76%, #66bede 100%);
+}
+
+.oneui-weather-bg.scene-golden-hour .owb-sky {
+  background: linear-gradient(180deg, #273b6e 0%, #5b5788 38%, #bd7a71 74%, #e5a06b 100%);
+}
+
+.oneui-weather-bg.scene-overcast .owb-sky {
+  background: linear-gradient(180deg, #3c4f63 0%, #586e84 48%, #73889c 84%, #5e7488 100%);
+}
+
+.oneui-weather-bg.scene-rain .owb-sky {
+  background: linear-gradient(180deg, #1e3147 0%, #2e4863 48%, #3f5d78 82%, #2c4359 100%);
+}
+
+.oneui-weather-bg.scene-storm .owb-sky {
+  background: linear-gradient(180deg, #121b2d 0%, #1d2a42 46%, #2b3b57 82%, #1a263b 100%);
+}
+
+.oneui-weather-bg.scene-fog .owb-sky {
+  background: linear-gradient(180deg, #4b5d6d 0%, #6c7f90 48%, #8b9dac 84%, #708394 100%);
+}
+
+.oneui-weather-bg.scene-night .owb-sky {
+  background: linear-gradient(180deg, #091326 0%, #132547 48%, #1e3863 82%, #132542 100%);
+}
+
+/* ── Cahaya Matahari / Senja ── */
+.owb-sun-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.owb-sun-halo {
+  position: absolute;
+  top: -36px;
+  right: 14%;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 252, 232, 0.56) 0%,
+    rgba(255, 241, 198, 0.24) 38%,
+    rgba(255, 236, 180, 0) 72%
+  );
+  animation: owb-sun-breathe 6.5s ease-in-out infinite alternate;
+}
+
+.owb-sun-core {
+  position: absolute;
+  top: -8px;
+  right: calc(14% + 52px);
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 245, 0.85) 0%,
+    rgba(255, 244, 210, 0.34) 48%,
+    rgba(255, 244, 210, 0) 76%
+  );
+}
+
+.owb-sun-rays {
+  position: absolute;
+  top: -20px;
+  right: 8%;
+  width: 240px;
+  height: 190px;
+  background: conic-gradient(
+    from 195deg at 72% 14%,
+    transparent 0deg,
+    rgba(255, 250, 224, 0.08) 8deg,
+    rgba(255, 250, 224, 0.14) 15deg,
+    rgba(255, 250, 224, 0.06) 22deg,
+    transparent 29deg,
+    rgba(255, 250, 224, 0.1) 44deg,
+    transparent 62deg
+  );
+  -webkit-mask-image: radial-gradient(circle at 72% 14%, black 0%, rgba(0, 0, 0, 0.55) 45%, transparent 82%);
+  mask-image: radial-gradient(circle at 72% 14%, black 0%, rgba(0, 0, 0, 0.55) 45%, transparent 82%);
+}
+
+.oneui-weather-bg.scene-hot-sunny .owb-sun-halo {
+  width: 215px;
+  height: 215px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 245, 196, 0.72) 0%,
+    rgba(255, 216, 134, 0.34) 40%,
+    rgba(255, 216, 134, 0) 74%
+  );
+}
+
+.oneui-weather-bg.scene-golden-hour .owb-sun-halo {
+  top: auto;
+  bottom: 24%;
+  right: 18%;
+  width: 210px;
+  height: 130px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 214, 152, 0.68) 0%,
+    rgba(244, 146, 98, 0.3) 45%,
+    rgba(244, 146, 98, 0) 76%
+  );
+}
+
+.oneui-weather-bg.scene-golden-hour .owb-sun-core {
+  top: auto;
+  bottom: 34%;
+  right: calc(18% + 76px);
+  width: 48px;
+  height: 48px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 242, 206, 0.9) 0%,
+    rgba(255, 196, 132, 0.35) 52%,
+    transparent 78%
+  );
+}
+
+.oneui-weather-bg.mini .owb-sun-halo {
+  top: -26px;
+  right: 8%;
+  width: 96px;
+  height: 76px;
+}
+
+.oneui-weather-bg.mini .owb-sun-core {
+  top: -10px;
+  right: calc(8% + 26px);
+  width: 34px;
+  height: 34px;
+}
+
+.oneui-weather-bg.mini.scene-golden-hour .owb-sun-halo {
+  top: auto;
+  bottom: -18px;
+  right: 16%;
+  width: 130px;
+  height: 52px;
+}
+
+.oneui-weather-bg.mini.scene-golden-hour .owb-sun-core {
+  top: auto;
+  bottom: -6px;
+  right: calc(16% + 44px);
+  width: 26px;
+  height: 26px;
+}
+
+@keyframes owb-sun-breathe {
+  0%   { transform: scale(1); opacity: 0.88; }
+  100% { transform: scale(1.08); opacity: 1; }
+}
+
+/* ── Langit Malam: Bulan & Bintang ── */
+.owb-night-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.owb-moon-halo {
+  position: absolute;
+  top: -14px;
+  right: 15%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(226, 240, 255, 0.42) 0%,
+    rgba(154, 198, 255, 0.16) 44%,
+    transparent 74%
+  );
+}
+
+.oneui-weather-bg.mini .owb-moon-halo {
+  top: -12px;
+  right: 12%;
+  width: 56px;
+  height: 56px;
+}
+
+.owb-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #f0f6ff;
+  box-shadow: 0 0 4px rgba(206, 230, 255, 0.75);
+  animation: owb-star-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes owb-star-twinkle {
+  0%   { opacity: 0.28; transform: scale(0.85); }
+  100% { opacity: 0.95; transform: scale(1.12); }
+}
+
+/* ── Awan Berlapis Melayang Halus ── */
+.owb-clouds-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.owb-cloud {
+  position: absolute;
+  border-radius: 999px;
+  will-change: transform;
+}
+
+.owb-cloud.c1 {
+  top: -18px;
+  left: 12%;
+  width: 210px;
+  height: 74px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.24) 32%,
+    rgba(255, 255, 255, 0.08) 58%,
+    transparent 78%
+  );
+  animation: owb-cloud-drift-a 16s ease-in-out infinite alternate;
+}
+
+.owb-cloud.c2 {
+  top: 6px;
+  right: 2%;
+  width: 230px;
+  height: 68px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(235, 246, 255, 0.2) 34%,
+    rgba(235, 246, 255, 0.06) 60%,
+    transparent 78%
+  );
+  animation: owb-cloud-drift-b 20s ease-in-out infinite alternate;
+}
+
+.owb-cloud.c3 {
+  top: 28px;
+  left: -24px;
+  width: 190px;
+  height: 60px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(242, 249, 255, 0.28) 0%,
+    rgba(230, 242, 255, 0.13) 38%,
+    transparent 74%
+  );
+  animation: owb-cloud-drift-a 23s ease-in-out infinite alternate-reverse;
+}
+
+.owb-cloud.c4 {
+  top: 46px;
+  right: 18%;
+  width: 240px;
+  height: 62px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(240, 248, 255, 0.24) 0%,
+    rgba(240, 248, 255, 0.09) 42%,
+    transparent 74%
+  );
+  animation: owb-cloud-drift-b 18s ease-in-out infinite alternate-reverse;
+}
+
+/* Skala awan untuk Idle Mini (fokus langit 36px, 0 blur-pass) */
+.oneui-weather-bg.mini .owb-cloud.c1 {
+  top: -10px;
+  left: 16%;
+  width: 112px;
+  height: 30px;
+}
+
+.oneui-weather-bg.mini .owb-cloud.c2 {
+  top: 0px;
+  right: 10%;
+  width: 126px;
+  height: 28px;
+}
+
+.oneui-weather-bg.mini .owb-cloud.c3 {
+  top: 10px;
+  left: 42%;
+  width: 98px;
+  height: 24px;
+}
+
+/* Warna awan per suasana */
+.oneui-weather-bg.scene-overcast .owb-cloud {
+  background: radial-gradient(ellipse at center, rgba(215, 226, 238, 0.42) 0%, rgba(155, 173, 192, 0.2) 56%, transparent 80%);
+}
+
+.oneui-weather-bg.scene-rain .owb-cloud {
+  background: radial-gradient(ellipse at center, rgba(140, 166, 192, 0.36) 0%, rgba(76, 102, 128, 0.22) 56%, transparent 80%);
+}
+
+.oneui-weather-bg.scene-storm .owb-cloud {
+  background: radial-gradient(ellipse at center, rgba(98, 118, 150, 0.42) 0%, rgba(44, 58, 86, 0.28) 58%, transparent 82%);
+}
+
+.oneui-weather-bg.scene-golden-hour .owb-cloud {
+  background: radial-gradient(ellipse at center, rgba(255, 206, 172, 0.42) 0%, rgba(196, 124, 128, 0.16) 58%, transparent 80%);
+}
+
+.oneui-weather-bg.scene-night .owb-cloud {
+  background: radial-gradient(ellipse at center, rgba(140, 175, 224, 0.18) 0%, rgba(72, 106, 160, 0.08) 58%, transparent 80%);
+}
+
+@keyframes owb-cloud-drift-a {
+  0%   { transform: translate3d(-14px, 0, 0); }
+  100% { transform: translate3d(18px, 2px, 0); }
+}
+
+@keyframes owb-cloud-drift-b {
+  0%   { transform: translate3d(14px, 0, 0); }
+  100% { transform: translate3d(-18px, -2px, 0); }
+}
+
+/* ── Kabut Atmosferik ── */
+.owb-fog-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.owb-fog {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  border-radius: 999px;
+  will-change: transform;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(226, 236, 245, 0.3) 0%,
+    rgba(226, 236, 245, 0.15) 42%,
+    transparent 76%
+  );
+}
+
+.owb-fog.f1 {
+  top: 22%;
+  height: 44%;
+  animation: owb-cloud-drift-a 19s ease-in-out infinite alternate;
+}
+
+.owb-fog.f2 {
+  bottom: 6%;
+  height: 36%;
+  opacity: 0.72;
+  animation: owb-cloud-drift-b 24s ease-in-out infinite alternate;
+}
+
+.oneui-weather-bg.scene-rain .owb-fog {
+  opacity: 0.34;
+}
+
+/* ── Hujan Miring Berlapis (2 Kedalaman) ── */
+.owb-rain-layer {
+  position: absolute;
+  inset: -24px -18px;
+  transform: rotate(12deg);
+  pointer-events: none;
+  opacity: 0.58;
+}
+
+.owb-rain-layer.heavy {
+  opacity: 0.78;
+}
+
+.owb-rain-sheet {
+  position: absolute;
+  inset: -60px 0;
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.owb-rain-sheet.far {
+  background-image:
+    radial-gradient(1px 9px at 14px 12px, rgba(210, 232, 255, 0.52) 45%, transparent 100%),
+    radial-gradient(1px 8px at 42px 30px, rgba(210, 232, 255, 0.42) 45%, transparent 100%),
+    radial-gradient(1px 10px at 68px 8px, rgba(210, 232, 255, 0.48) 45%, transparent 100%);
+  background-size: 84px 52px;
+  animation: owb-rain-fall 0.85s linear infinite;
+}
+
+.owb-rain-sheet.near {
+  background-image:
+    radial-gradient(1.2px 13px at 22px 16px, rgba(232, 244, 255, 0.68) 48%, transparent 100%),
+    radial-gradient(1.1px 11px at 56px 38px, rgba(226, 240, 255, 0.56) 48%, transparent 100%);
+  background-size: 72px 60px;
+  animation: owb-rain-fall 0.58s linear infinite;
+}
+
+.owb-rain-layer.heavy .owb-rain-sheet.near {
+  animation-duration: 0.44s;
+}
+
+@keyframes owb-rain-fall {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 60px, 0); }
+}
+
+/* ── Kilatan Petir Halus (Badai Petir) ── */
+.owb-lightning-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 64% 18%,
+    rgba(220, 236, 255, 0.62) 0%,
+    rgba(164, 200, 255, 0.22) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: owb-lightning-pulse 7.5s ease-in-out infinite;
+}
+
+@keyframes owb-lightning-pulse {
+  0%, 84%, 100% { opacity: 0; }
+  86%           { opacity: 0.85; }
+  88%           { opacity: 0.14; }
+  90%           { opacity: 0.58; }
+  93%           { opacity: 0; }
+}
+
+/* ── Siluet Horizon Laut & Bukit (Expanded One UI Weather) ── */
+.owb-landscape-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 54%;
+  display: block;
+  pointer-events: none;
+  opacity: 0.94;
+}
+
+/* ── Adaptive Readability Scrim ── */
+.owb-readability-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.oneui-weather-bg.expanded.scene-sunny-cloudy .owb-readability-scrim,
+.oneui-weather-bg.expanded.scene-hot-sunny .owb-readability-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 28, 52, 0.24) 0%,
+    rgba(10, 30, 52, 0.16) 44%,
+    rgba(10, 28, 44, 0.34) 100%
+  );
+}
+
+.oneui-weather-bg.expanded.scene-golden-hour .owb-readability-scrim,
+.oneui-weather-bg.expanded.scene-overcast .owb-readability-scrim,
+.oneui-weather-bg.expanded.scene-fog .owb-readability-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 18, 32, 0.22) 0%,
+    rgba(10, 18, 32, 0.14) 50%,
+    rgba(8, 16, 28, 0.3) 100%
+  );
+}
+
+.oneui-weather-bg.expanded.scene-rain .owb-readability-scrim,
+.oneui-weather-bg.expanded.scene-storm .owb-readability-scrim,
+.oneui-weather-bg.expanded.scene-night .owb-readability-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 12, 22, 0.16) 0%,
+    rgba(6, 12, 22, 0.08) 52%,
+    rgba(5, 10, 18, 0.22) 100%
+  );
+}
+
+/* Idle mini readability tint — sangat tipis agar langit & kondisi cuaca tetap jelas terlihat */
+.oneui-weather-bg.mini .owb-readability-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 32, 0.22) 0%,
+    rgba(8, 18, 32, 0.14) 55%,
+    rgba(8, 18, 32, 0.28) 100%
+  );
+}
+
+.oneui-weather-bg.mini.scene-rain .owb-readability-scrim,
+.oneui-weather-bg.mini.scene-storm .owb-readability-scrim,
+.oneui-weather-bg.mini.scene-night .owb-readability-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(5, 10, 20, 0.12) 0%,
+    rgba(5, 10, 20, 0.18) 100%
+  );
+}
+
+/* ── Idle Notch Text Contrast saat Langit Cuaca Aktif ── */
+.notch-closed.has-weather-sky .notch-time,
+.notch-closed.has-weather-sky .notch-idle-status,
+.notch-closed.has-weather-sky .notch-status-weather {
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(7, 18, 34, 0.48);
+}
+
+/* ── Shell Chrome Harmonization saat Latar Cuaca Aktif (Expanded) ── */
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-tabs-list {
+  background: rgba(12, 26, 44, 0.52);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-tab-btn {
+  color: rgba(240, 247, 255, 0.84);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-tab-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-tab-btn.active {
+  color: #ffffff;
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-strip {
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-weather,
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-temp,
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-loc {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(8, 20, 36, 0.45);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-weather:hover {
+  background: rgba(12, 26, 44, 0.45);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-cond {
+  color: rgba(235, 246, 255, 0.84);
+  text-shadow: 0 1px 3px rgba(8, 20, 36, 0.42);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-shortcut {
+  background: rgba(12, 26, 44, 0.42);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(242, 248, 255, 0.9);
+}
+
+.poni-notch-container[data-state="expanded"][data-weather-bg="true"] .poni-footer-shortcut:hover {
+  background: rgba(12, 26, 44, 0.62);
+  color: #ffffff;
+}
+
+/* ── 6 Tab: label hanya di tab aktif agar header tetap ringkas ── */
+.poni-tab-btn:not(.active) .poni-tab-label {
+  display: none;
+}
+
+.poni-tab-btn:not(.active) {
+  padding: 3.5px 8px;
+}
+
+.poni-tab-unread-pill.is-alert {
+  background: #ff5a5f;
+}
+
+.poni-tab-btn.active .poni-tab-unread-pill.is-alert {
+  background: #ffffff;
+  color: #ff5a5f;
+}

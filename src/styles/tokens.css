@@ -1,0 +1,138 @@
+/* ============================================================
+   Windows Island — Samsung One UI 9 Design Tokens
+   Frosted Dark surfaces, Official Samsung Blue (#3e91ff),
+   super-rounded pill & squircle geometry, disciplined motion
+   ============================================================ */
+
+:root {
+  /* ── One UI 9 Frosted Dark Surfaces ──────────────────────── */
+  --surface-notch:      #0c0d11;
+  --surface-card:       #16181f;
+  --surface-elevated:   #1f222b;
+  --surface-hover:      #272b36;
+  --surface-active:     #303542;
+
+  /* Legacy aliases kept for downstream widgets */
+  --oneui-bg-base:      var(--surface-notch);
+  --oneui-bg-card:      var(--surface-card);
+  --oneui-bg-card-2:    var(--surface-elevated);
+  --oneui-bg-elevated:  var(--surface-hover);
+  --oneui-bg-input:     var(--surface-elevated);
+
+  --color-bg-island:    var(--surface-notch);
+  --color-bg-widget:    var(--surface-card);
+  --color-bg-hover:     var(--surface-hover);
+  --color-bg-active:    var(--surface-active);
+
+  /* ── Official Samsung One UI Blue & Semantic Status ──────── */
+  --accent-primary:        #3e91ff;
+  --accent-primary-hover:  #56a0ff;
+  --accent-primary-dim:    rgba(62, 145, 255, 0.16);
+  --accent-primary-border: rgba(62, 145, 255, 0.34);
+  --accent-primary-ink:    #8ec2ff;
+
+  --accent-amber:          #f5a623;
+  --accent-amber-soft:     rgba(245, 166, 35, 0.15);
+  --accent-amber-border:   rgba(245, 166, 35, 0.34);
+
+  --status-success:        #2ec476;
+  --status-danger:         #ef5350;
+  --status-warning:        #f5a623;
+
+  /* Legacy semantic aliases */
+  --oneui-blue:            var(--accent-primary);
+  --oneui-blue-dim:        var(--accent-primary-dim);
+  --oneui-blue-light:      var(--accent-primary-ink);
+  --oneui-green:           var(--status-success);
+  --oneui-red:             var(--status-danger);
+  --oneui-orange:          var(--status-warning);
+  --oneui-yellow:          #f5c542;
+  --oneui-purple:          #7c8599;
+
+  --color-accent:          var(--accent-primary);
+  --color-accent-dim:      var(--accent-primary-dim);
+  --color-accent-light:    var(--accent-primary-ink);
+  --color-accent-green:    var(--status-success);
+  --color-accent-red:      var(--status-danger);
+  --color-accent-orange:   var(--status-warning);
+
+  /* ── One UI Ink Hierarchy ────────────────────────────────── */
+  --ink-primary:           #f5f7fa;
+  --ink-secondary:         #a7b0c0;
+  --ink-muted:             #768092;
+  --ink-faint:             #535b6b;
+
+  --color-text-primary:    var(--ink-primary);
+  --color-text-secondary:  var(--ink-secondary);
+  --color-text-tertiary:   var(--ink-muted);
+  --color-text-disabled:   var(--ink-faint);
+
+  /* ── Frosted Thin Specular Rim & Hairlines ───────────────── */
+  --hairline:              rgba(255, 255, 255, 0.095);
+  --hairline-strong:       rgba(255, 255, 255, 0.17);
+  --hairline-subtle:       rgba(255, 255, 255, 0.055);
+  --oneui-rim-top:         inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --oneui-rim-bottom:      inset 0 -1px 0 rgba(255, 255, 255, 0.11);
+
+  --color-border:          var(--hairline);
+  --color-border-strong:   var(--hairline-strong);
+  --color-shadow:          rgba(0, 0, 0, 0.48);
+
+  /* ── One UI 9 Super-Rounded Shape System ─────────────────── */
+  --radius-pill:    999px;
+  --radius-shell:   28px;
+  --radius-nowbar:  20px;
+  --radius-xl:      20px;
+  --radius-lg:      16px;
+  --radius-md:      12px;
+  --radius-sm:      9px;
+  --radius-xs:      6px;
+  --radius-icon:    11px;
+
+  /* ── Typography ──────────────────────────────────────────── */
+  --font-family:    "Segoe UI Variable Text", "Segoe UI Variable Display",
+                    "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  --font-size-2xs:  10px;
+  --font-size-xs:   11px;
+  --font-size-sm:   12.5px;
+  --font-size-md:   14px;
+  --font-size-lg:   16px;
+  --font-size-xl:   19px;
+  --font-size-2xl:  22px;
+
+  --font-weight-regular:  400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  /* ── Spacing ─────────────────────────────────────────────── */
+  --space-2xs:  2px;
+  --space-xs:   4px;
+  --space-sm:   8px;
+  --space-md:   12px;
+  --space-lg:   16px;
+  --space-xl:   20px;
+  --space-2xl:  24px;
+
+  /* ── Motion (One UI 9 Smooth Deceleration) ───────────────── */
+  --ease-hardware:   cubic-bezier(0.22, 0.92, 0.3, 1);
+  --ease-spring:     cubic-bezier(0.22, 0.92, 0.3, 1);
+  --ease-out-expo:   cubic-bezier(0.22, 0.92, 0.3, 1);
+  --ease-in-out:     cubic-bezier(0.4, 0, 0.2, 1);
+
+  --dur-instant:   80ms;
+  --dur-fast:      140ms;
+  --dur-normal:    220ms;
+  --dur-slow:      300ms;
+  --dur-expand:    260ms;
+  --dur-collapse:  200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

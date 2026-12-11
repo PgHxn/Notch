@@ -1,0 +1,3853 @@
+/* ============================================================
+   Poni Widgets & Modules Styles
+   Inspirasi: poni.web.id (Bos Digital)
+   Modul: Musik, Notifikasi, Control, Sistem, File/Shelf
+   ============================================================ */
+
+/* ═══════════════════════════════════════════════════════════
+   1. MODUL MUSIK (One UI 9 Full-Bleed Media Card)
+   Album art as full background, layered bottom wave, slim height
+   ═══════════════════════════════════════════════════════════ */
+.oneui-media-card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-xl);
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.oneui-media-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1.03);
+}
+
+.oneui-media-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 12, 18, 0.56) 0%,
+    rgba(10, 12, 18, 0.44) 44%,
+    rgba(10, 12, 18, 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+.oneui-media-card:not(.has-art) .oneui-media-scrim {
+  background: transparent;
+}
+
+/* Layer wave above album art scrim, strictly behind foreground controls */
+.oneui-media-card .oneui-nowbar-wave.expanded {
+  z-index: 2;
+  height: 44px;
+}
+
+.oneui-media-foreground {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 8px 13px 7px;
+}
+
+/* ── Row 1: Device Label & Compact Lyric / Equalizer ── */
+.oneui-media-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 16px;
+}
+
+.oneui-media-device {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(245, 247, 250, 0.86);
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.oneui-media-top-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.oneui-media-lyric-chip {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(245, 247, 250, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* 4-bar Official Samsung Blue Equalizer */
+.poni-audio-equalizer {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.eq-bar {
+  width: 2px;
+  height: 11px;
+  background: var(--accent-primary);
+  border-radius: 999px;
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: eq-dance 0.85s ease-in-out infinite alternate;
+}
+
+.eq-bar.eq-1 { transform: scaleY(0.36); animation-delay: 0.05s; }
+.eq-bar.eq-2 { transform: scaleY(0.9); animation-delay: 0.25s; }
+.eq-bar.eq-3 { transform: scaleY(0.64); animation-delay: 0.15s; }
+.eq-bar.eq-4 { transform: scaleY(0.82); animation-delay: 0.35s; }
+
+@keyframes eq-dance {
+  0%   { transform: scaleY(0.28); }
+  100% { transform: scaleY(1); }
+}
+
+/* ── Row 2: App Badge + Song Title & Artist (One Line) ── */
+.oneui-media-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oneui-media-app-badge {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.oneui-media-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.oneui-media-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.oneui-media-sep {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.oneui-media-artist {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(245, 247, 250, 0.82);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 2;
+  min-width: 0;
+}
+
+/* ── Row 3: One UI 9 Capsule Scrubber & Timestamps ── */
+.oneui-seek-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  user-select: none;
+}
+
+.oneui-seek-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  cursor: pointer;
+  position: relative;
+  transition: height 0.14s var(--ease-hardware), background 0.14s ease;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+}
+
+.oneui-seek-track::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: 0;
+  right: 0;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.oneui-seek-track:hover,
+.oneui-seek-wrapper[data-scrubbing="true"] .oneui-seek-track {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.oneui-seek-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: 999px;
+  position: relative;
+  transition: width 0.1s linear;
+}
+
+.oneui-seek-wrapper[data-scrubbing="true"] .oneui-seek-fill {
+  transition: none !important;
+}
+
+.oneui-seek-thumb {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%) scale(0);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  transition: transform 0.14s var(--ease-hardware), opacity 0.14s ease;
+}
+
+.oneui-seek-track:hover .oneui-seek-thumb,
+.oneui-seek-wrapper[data-scrubbing="true"] .oneui-seek-thumb {
+  transform: translateY(-50%) scale(1);
+  opacity: 1;
+}
+
+.oneui-time-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.oneui-time-text {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(245, 247, 250, 0.78);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Row 4: One UI 9 Frosted Circular Transport & Volume ── */
+.poni-controls-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.poni-controls-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.poni-controls-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.poni-ctrl-btn {
+  width: 30px;
+  height: 30px;
+  color: rgba(255, 255, 255, 0.88);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.poni-ctrl-btn.frosted {
+  width: 29px;
+  height: 29px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.poni-ctrl-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.poni-ctrl-btn:active {
+  transform: scale(0.93);
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.poni-ctrl-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.poni-ctrl-btn.active {
+  color: #ffffff;
+  background: var(--accent-primary);
+}
+
+.poni-play-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.poni-play-btn:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.poni-play-btn:active {
+  transform: scale(0.94);
+}
+
+.poni-play-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.poni-controls-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   2. MODUL NOTIFIKASI (Samsung One UI 9 Floating Pill Shade)
+   Stadium pill cards, squircle app icons, inline time & chevron
+   ═══════════════════════════════════════════════════════════ */
+.oneui-shade-root {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+/* ── Top Bar (Minimal One UI Header) ── */
+.oneui-shade-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 3px 6px;
+}
+
+.oneui-shade-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.oneui-shade-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.oneui-shade-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 0.5px 6.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.oneui-shade-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.oneui-shade-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 23px;
+  padding: 0 9px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.oneui-shade-pill-btn:hover {
+  background: var(--surface-elevated);
+  border-color: var(--hairline-strong);
+  color: var(--ink-primary);
+}
+
+.oneui-shade-pill-btn.dnd-btn.active-dnd {
+  background: var(--accent-amber-soft);
+  border-color: var(--accent-amber-border);
+  color: var(--accent-amber);
+}
+
+.oneui-shade-icon-btn {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.oneui-shade-icon-btn:hover {
+  background: var(--surface-elevated);
+  border-color: var(--hairline-strong);
+  color: var(--ink-primary);
+}
+
+.oneui-clear-all-btn {
+  height: 23px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.oneui-clear-all-btn:hover {
+  background: rgba(229, 72, 77, 0.16);
+  border-color: rgba(229, 72, 77, 0.36);
+  color: #f87171;
+}
+
+.oneui-shade-pill-btn:focus-visible,
+.oneui-shade-icon-btn:focus-visible,
+.oneui-clear-all-btn:focus-visible,
+.oneui-notif-chevron-btn:focus-visible,
+.oneui-notif-action-pill:focus-visible,
+.oneui-row-dismiss-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+/* ── Scrollable Floating Pill Stack ── */
+.oneui-shade-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 1px 2px 3px;
+}
+
+.oneui-shade-list::-webkit-scrollbar {
+  width: 3.5px;
+}
+
+.oneui-shade-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.oneui-shade-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.oneui-shade-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* ── Samsung One UI 9 Floating Stadium Notification Pill ── */
+.oneui-notif-pill {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 30px;
+  background: rgba(34, 38, 56, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  touch-action: pan-y;
+  overflow: hidden;
+  transition: background 0.15s ease, border-color 0.15s ease, border-radius 0.18s ease;
+}
+
+.oneui-notif-pill:hover {
+  background: rgba(44, 49, 72, 0.88);
+  border-color: rgba(255, 255, 255, 0.17);
+}
+
+.oneui-notif-pill.is-expanded {
+  border-radius: 22px;
+  background: rgba(38, 43, 64, 0.86);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.oneui-notif-pill-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px 10px 12px;
+}
+
+/* ── Samsung One UI Squircle App Icon ── */
+.oneui-notif-squircle {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  overflow: hidden;
+  position: relative;
+}
+
+.oneui-notif-squircle img,
+.oneui-notif-squircle svg {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.2));
+}
+
+.oneui-notif-squircle.sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+}
+
+/* ── 2-Row Clean One UI Typography ── */
+.oneui-notif-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+}
+
+.oneui-notif-row1 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.oneui-notif-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.oneui-notif-heading.sm {
+  font-size: 12.5px;
+}
+
+.oneui-notif-time {
+  font-size: 11px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.56);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.oneui-notif-body {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(242, 245, 252, 0.88);
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.oneui-notif-body.full {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+
+/* ── Right Side: Minimal One UI Expand Chevron ── */
+.oneui-notif-chevron-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.oneui-notif-chevron-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.oneui-notif-chevron-btn.rotated {
+  transform: rotate(180deg);
+}
+
+/* ── Expanded Single Pill Footer Actions ── */
+.oneui-notif-expanded-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px 9px 62px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.oneui-notif-app-source {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.54);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oneui-notif-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.oneui-notif-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.oneui-notif-action-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.oneui-notif-action-pill.primary {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-primary);
+}
+
+.oneui-notif-action-pill.primary:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+/* ── Grouped Pill Right Controls ── */
+.oneui-group-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.oneui-group-count-badge {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Expanded Group Card (One UI 9 Frosted Stack) ── */
+.oneui-notif-group-expanded {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: rgba(34, 38, 56, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.oneui-group-exp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 9px 13px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.oneui-group-exp-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.oneui-group-exp-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oneui-group-exp-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.oneui-group-exp-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.oneui-group-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.oneui-group-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.oneui-sender-squircle {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.oneui-group-row-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oneui-group-row-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oneui-group-row-body {
+  font-size: 11.5px;
+  color: rgba(242, 245, 252, 0.84);
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.oneui-row-dismiss-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.oneui-row-dismiss-btn:hover {
+  background: rgba(229, 72, 77, 0.2);
+  color: #f87171;
+}
+
+/* ── Empty State ── */
+.oneui-notif-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  padding: 12px;
+}
+
+.oneui-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: rgba(34, 38, 56, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.oneui-empty-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+.oneui-empty-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3. MODUL CONTROL (Samsung One UI 9 Frosted Quick Panel)
+   Ringkas & pas penuh tanpa terpotong
+   ═══════════════════════════════════════════════════════════ */
+.oneui-qp-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  position: relative;
+}
+
+.control-action-banner {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 20, 32, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f3f6fc;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: banner-drop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes banner-drop {
+  0%   { opacity: 0; transform: translate(-50%, -6px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.banner-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.banner-text {
+  letter-spacing: -0.01em;
+}
+
+/* ── BARIS 1: Wi-Fi & Bluetooth Dual Frosted Stadium Pills ── */
+.oneui-qp-conn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.oneui-qp-conn-pill {
+  height: 46px;
+  border-radius: 999px;
+  padding: 5px 12px 5px 5px;
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+  box-sizing: border-box;
+  min-width: 0;
+  user-select: none;
+}
+
+.oneui-qp-conn-pill:hover {
+  background: rgba(255, 255, 255, 0.125);
+  border-color: rgba(255, 255, 255, 0.17);
+}
+
+.oneui-qp-conn-pill:active {
+  transform: scale(0.985);
+}
+
+.oneui-qp-conn-pill:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.oneui-qp-conn-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.oneui-qp-conn-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oneui-qp-conn-sub {
+  font-size: 10px;
+  font-weight: 400;
+  color: rgba(226, 232, 244, 0.62);
+  line-height: 1.18;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Tombol Bulat Frosted One UI 9 (Active = Putih Terang, Off = Kaca Buram) ── */
+.oneui-qp-circle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.145);
+  color: rgba(240, 244, 252, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background 0.18s cubic-bezier(0.2, 0.9, 0.3, 1),
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.14s ease;
+}
+
+.oneui-qp-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(1.04);
+}
+
+.oneui-qp-circle-btn:active {
+  transform: scale(0.93);
+}
+
+.oneui-qp-circle-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.oneui-qp-circle-btn.is-active {
+  background: rgba(242, 245, 252, 0.94);
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #131620;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.oneui-qp-circle-btn.is-active:hover {
+  background: #ffffff;
+}
+
+.oneui-qp-circle-btn.is-danger {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fca5a5;
+}
+
+.oneui-qp-circle-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.34);
+  color: #fecaca;
+}
+
+.oneui-qp-circle-btn.sm {
+  width: 34px;
+  height: 34px;
+}
+
+.oneui-qp-circle-btn.side {
+  width: 34px;
+  height: 34px;
+}
+
+/* ── BARIS 2: Frosted Quick Toggles Dock (ala kotak bulat One UI 9) ── */
+.oneui-qp-dock {
+  height: 52px;
+  border-radius: 22px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.oneui-qp-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 5.5px;
+  flex-shrink: 0;
+  padding-left: 1px;
+}
+
+.oneui-qp-dock-item {
+  background: none;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  min-width: 40px;
+}
+
+.oneui-qp-dock-item:hover .oneui-qp-circle-btn {
+  transform: scale(1.05);
+}
+
+.oneui-qp-dock-item:active .oneui-qp-circle-btn {
+  transform: scale(0.93);
+}
+
+.oneui-qp-dock-item .oneui-qp-circle-btn.sm {
+  width: 30px;
+  height: 30px;
+}
+
+.oneui-qp-dock-label {
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.68);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.oneui-qp-dock-label.is-active {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.oneui-qp-dock-divider {
+  width: 1px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.11);
+  flex-shrink: 0;
+}
+
+.oneui-qp-dock-mic {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oneui-qp-mic-pill {
+  position: relative;
+  flex: 1;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 11px;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.oneui-qp-mic-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: rgba(240, 244, 252, 0.9);
+  border-radius: 999px;
+  transition: width 0.06s linear;
+  pointer-events: none;
+}
+
+.oneui-qp-mic-pill.is-muted .oneui-qp-mic-fill {
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.oneui-qp-mic-label,
+.oneui-qp-mic-val {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(244, 247, 254, 0.86);
+  pointer-events: none;
+  transition: color 0.12s ease;
+}
+
+.oneui-qp-mic-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.oneui-qp-mic-label.is-dark,
+.oneui-qp-mic-val.is-dark {
+  color: #141720;
+}
+
+/* ── BARIS 3 & 4: Thick Stadium Pill Sliders + Tombol Bulat Samping ── */
+.oneui-qp-sliders-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.oneui-qp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oneui-qp-pill-slider {
+  position: relative;
+  flex: 1;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.115);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 0;
+  box-sizing: border-box;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.oneui-qp-pill-slider:hover {
+  background: rgba(255, 255, 255, 0.145);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.oneui-qp-pill-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  min-width: 34px;
+  border-radius: 999px;
+  background: rgba(242, 245, 252, 0.93);
+  transition: width 0.06s linear, background 0.16s ease;
+  pointer-events: none;
+}
+
+.oneui-qp-pill-slider.is-muted .oneui-qp-pill-fill {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.oneui-qp-pill-icon {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #141720;
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.oneui-qp-pill-icon.is-muted {
+  color: rgba(244, 247, 254, 0.78);
+}
+
+.oneui-qp-pill-val {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(244, 247, 254, 0.78);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: color 0.12s ease;
+}
+
+.oneui-qp-pill-val.is-dark {
+  color: #141720;
+}
+
+.oneui-qp-range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  z-index: 3;
+}
+
+/* ── Lembar Rincian Wi-Fi & Bluetooth (One UI 9 Frosted Drawer) ── */
+.poni-control-detail-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  will-change: transform, opacity;
+  animation: detail-slide-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-sizing: border-box;
+}
+
+@keyframes detail-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.oneui-qp-root.is-returning {
+  will-change: transform, opacity;
+  animation: qp-slide-return 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes qp-slide-return {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.detail-view-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.detail-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e5eaf4;
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+  padding: 4px 10px 4px 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.detail-back-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  transform: translateX(-1px);
+}
+
+.detail-back-btn:active {
+  transform: scale(0.95);
+}
+
+.detail-back-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f8fafc;
+}
+
+.detail-icon {
+  font-size: 13px;
+  color: var(--accent-primary);
+}
+
+.detail-heading {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.detail-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.detail-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.detail-icon-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.detail-icon-btn.spinning svg {
+  animation: spin-refresh 0.8s linear infinite;
+}
+
+@keyframes spin-refresh {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Master Switch ala Samsung One UI 9 */
+.oneui-switch {
+  width: 38px;
+  height: 21px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+
+.oneui-switch.checked {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.oneui-switch-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.oneui-switch.checked .oneui-switch-thumb {
+  transform: translateX(17px);
+}
+
+.detail-scroll-area {
+  flex: 1;
+  min-height: 0;
+  max-height: 232px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 2px;
+}
+
+.detail-scroll-area::-webkit-scrollbar {
+  width: 3px;
+}
+
+.detail-scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.active-network-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 18px;
+  background: rgba(62, 145, 255, 0.14);
+  border: 1px solid rgba(62, 145, 255, 0.32);
+}
+
+.active-network-card.bt {
+  background: rgba(62, 145, 255, 0.14);
+  border-color: rgba(62, 145, 255, 0.32);
+}
+
+.active-net-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(242, 245, 252, 0.94);
+  color: #141720;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.active-net-icon.bt {
+  background: rgba(242, 245, 252, 0.94);
+  color: #141720;
+}
+
+.active-net-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.active-net-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.active-net-ssid {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-connected {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #dbeafe;
+  background: rgba(62, 145, 255, 0.28);
+  border: 1px solid rgba(62, 145, 255, 0.45);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.active-net-sub {
+  font-size: 10px;
+  color: rgba(219, 234, 254, 0.78);
+}
+
+.active-net-disconnect {
+  font-size: 10px;
+  font-weight: 600;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.active-net-disconnect:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #ffffff;
+}
+
+.network-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.72);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 4px 1px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.network-list-header.collapsible {
+  background: none;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 4px;
+  padding-top: 8px;
+  cursor: pointer;
+  color: rgba(203, 213, 225, 0.62);
+  transition: color 0.15s ease;
+}
+
+.network-list-header.collapsible:hover {
+  color: #f8fafc;
+}
+
+.network-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  box-shadow: 0 0 6px rgba(62, 145, 255, 0.65);
+}
+
+.section-hint {
+  font-size: 9px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: rgba(148, 163, 184, 0.7);
+}
+
+.section-chevron {
+  transition: transform 0.18s ease;
+  color: rgba(203, 213, 225, 0.65);
+}
+
+.section-chevron.open {
+  transform: rotate(180deg);
+}
+
+.scanning-pill {
+  color: var(--accent-primary);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.add-device-link {
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 600;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  text-transform: none;
+  transition: opacity 0.15s ease;
+}
+
+.add-device-link:hover {
+  opacity: 0.85;
+  text-decoration: underline;
+}
+
+.network-items-container {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.no-items-pill {
+  font-size: 10.5px;
+  color: #8b95a7;
+  text-align: center;
+  padding: 14px 0;
+  font-style: italic;
+}
+
+.network-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  transition: all 0.15s ease;
+}
+
+.network-list-item:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.network-list-item.current {
+  background: rgba(62, 145, 255, 0.11);
+  border-color: rgba(62, 145, 255, 0.3);
+}
+
+.network-list-item.is-saved-only {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.055);
+  opacity: 0.84;
+}
+
+.network-list-item.is-saved-only:hover {
+  background: rgba(255, 255, 255, 0.065);
+  opacity: 1;
+}
+
+.net-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.net-item-icon {
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.net-item-icon.is-available {
+  color: var(--accent-primary);
+}
+
+.net-item-icon.is-muted {
+  color: rgba(148, 163, 184, 0.65);
+}
+
+.net-item-icon.bt {
+  color: var(--accent-primary);
+}
+
+.net-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.net-item-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f3f6fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.net-item-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.net-badge {
+  font-size: 8.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0 5px;
+}
+
+.net-badge.saved {
+  color: #bfdbfe;
+  background: rgba(62, 145, 255, 0.2);
+}
+
+.net-badge.signal {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.net-badge.status {
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.net-connect-btn {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #f0f6ff;
+  background: rgba(62, 145, 255, 0.24);
+  border: 1px solid rgba(62, 145, 255, 0.42);
+  border-radius: 999px;
+  padding: 4px 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.net-connect-btn:hover:not(:disabled) {
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+
+.net-connect-btn.subtle {
+  color: rgba(226, 232, 244, 0.82);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.net-connect-btn.subtle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.net-connect-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.net-offline-tag {
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(148, 163, 184, 0.78);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 999px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.net-current-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  padding: 2px 6px;
+}
+
+.detail-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 22px 8px;
+  text-align: center;
+  gap: 8px;
+}
+
+.empty-state-icon {
+  font-size: 22px;
+  color: rgba(226, 232, 244, 0.6);
+}
+
+.empty-state-text {
+  font-size: 11.5px;
+  color: #9ca3af;
+}
+
+.empty-state-action {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--accent-primary);
+  border: none;
+  border-radius: 999px;
+  padding: 6px 15px;
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+
+.empty-state-action:hover {
+  background: #2563eb;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4. MODUL SISTEM (Samsung One UI 9 Device Care Frosted Bento)
+   CPU, Memori, Jaringan & Penyimpanan C:/D: — ringkas & presisi
+   ═══════════════════════════════════════════════════════════ */
+.oneui-sys-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.oneui-sys-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 7px;
+}
+
+.oneui-sys-card {
+  position: relative;
+  border-radius: 20px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.oneui-sys-card:hover {
+  background: rgba(255, 255, 255, 0.105);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.oneui-sys-card.storage {
+  padding: 5.5px 10px 6px;
+  gap: 3px;
+  justify-content: space-between;
+}
+
+.oneui-sys-card.storage-single {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oneui-sys-card.storage-single:active {
+  transform: scale(0.99);
+}
+
+.oneui-sys-meta-strong.is-alert {
+  color: #fca5a5;
+}
+
+.oneui-sys-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.oneui-sys-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6.5px;
+  min-width: 0;
+}
+
+.oneui-sys-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f4f7fe;
+}
+
+.oneui-sys-icon.cpu {
+  background: rgba(62, 145, 255, 0.22);
+  border-color: rgba(62, 145, 255, 0.32);
+  color: #82bcff;
+}
+
+.oneui-sys-icon.ram {
+  background: rgba(244, 247, 254, 0.9);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #141720;
+}
+
+.oneui-sys-icon.net {
+  background: rgba(62, 145, 255, 0.2);
+  border-color: rgba(62, 145, 255, 0.3);
+  color: #82bcff;
+}
+
+.oneui-sys-icon.disk {
+  width: 19px;
+  height: 19px;
+  background: rgba(62, 145, 255, 0.18);
+  border-color: rgba(62, 145, 255, 0.28);
+  color: #93c5fd;
+}
+
+.oneui-sys-icon.is-critical {
+  background: rgba(248, 113, 113, 0.22);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fca5a5;
+}
+
+.oneui-sys-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f4f7fe;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.oneui-sys-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.oneui-sys-val.is-critical {
+  color: #fca5a5;
+}
+
+/* ── One UI 9 Thick Pill Progress Track ── */
+.oneui-sys-bar-track {
+  width: 100%;
+  height: 5.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.oneui-sys-bar-track.thin {
+  height: 4px;
+}
+
+.oneui-sys-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s var(--ease-hardware), background-color 0.22s ease;
+}
+
+.oneui-sys-bar-fill.cpu {
+  background: var(--accent-primary);
+}
+
+.oneui-sys-bar-fill.ram {
+  background: rgba(242, 245, 252, 0.92);
+}
+
+.oneui-sys-bar-fill.disk {
+  background: var(--accent-primary);
+}
+
+.oneui-sys-bar-fill.disk-d {
+  background: rgba(242, 245, 252, 0.78);
+}
+
+.oneui-sys-bar-fill.is-critical {
+  background: #f87171;
+}
+
+/* ── Bottom Meta Strip ── */
+.oneui-sys-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  color: rgba(226, 232, 244, 0.64);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.oneui-sys-meta-strong {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.oneui-sys-meta-text {
+  color: rgba(226, 232, 244, 0.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oneui-sys-dot {
+  opacity: 0.45;
+}
+
+.oneui-sys-temp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5.5px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: #fcd34d;
+  font-weight: 600;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+
+.oneui-sys-temp.is-hot {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.oneui-sys-chip {
+  color: rgba(147, 197, 253, 0.9);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Network Live Pill & Dual Frosted Speed Capsules ── */
+.oneui-sys-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(226, 232, 244, 0.68);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.oneui-sys-live-pill.is-active {
+  color: #bfdbfe;
+  background: rgba(62, 145, 255, 0.2);
+  border-color: rgba(62, 145, 255, 0.36);
+}
+
+.oneui-sys-live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(226, 232, 244, 0.45);
+}
+
+.oneui-sys-live-pill.is-active .oneui-sys-live-dot {
+  background: var(--accent-primary);
+}
+
+.oneui-sys-net-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.oneui-sys-net-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+
+.oneui-sys-net-pill .net-ic.down {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.oneui-sys-net-pill .net-ic.up {
+  color: rgba(244, 247, 254, 0.85);
+  flex-shrink: 0;
+}
+
+.oneui-sys-net-val {
+  font-size: 10px;
+  font-weight: 600;
+  color: #f4f7fe;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Storage Card: Disk Rows (klik terpisah C: / D:, pas tanpa terpotong) ── */
+.oneui-sys-disk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.oneui-sys-disk-row {
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  margin: 0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  min-width: 0;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.oneui-sys-disk-row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.oneui-sys-disk-row:active {
+  transform: scale(0.985);
+}
+
+.oneui-sys-disk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  line-height: 1.1;
+}
+
+.oneui-sys-disk-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.oneui-sys-disk-stat {
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.64);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.oneui-sys-disk-stat.is-alert {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   5. MODUL FILE & KONVERSI (Samsung One UI 9 Frosted File Studio)
+   Kompres Gambar + Konversi Dokumen Offline (Word, Excel, PPT, PDF)
+   ═══════════════════════════════════════════════════════════ */
+.poni-shelf-module {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+}
+
+/* ── Top Bar: One UI 9 Frosted Stadium Folder Pills ── */
+.poni-shelf-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poni-shelf-folder-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poni-shelf-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 10.5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: rgba(235, 240, 250, 0.85);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  user-select: none;
+}
+
+.poni-shelf-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.poni-shelf-chip-btn.convert {
+  color: #bfdbfe;
+  background: rgba(62, 145, 255, 0.2);
+  border-color: rgba(62, 145, 255, 0.34);
+}
+
+.poni-shelf-chip-btn.convert:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.poni-shelf-chip-btn:active {
+  transform: scale(0.96);
+}
+
+.poni-shelf-root-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  padding: 3.5px 10px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.65);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.poni-shelf-root-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.17);
+}
+
+/* ── Main Body ── */
+.poni-shelf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── State 1: Empty Drop Zone (One UI 9 Frosted Quick Share Card) ── */
+.poni-shelf-dropzone {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1.5px dashed rgba(255, 255, 255, 0.17);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+  text-align: center;
+}
+
+.poni-shelf-dropzone:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(62, 145, 255, 0.5);
+}
+
+.poni-shelf-dropzone:hover .poni-dropzone-icon {
+  background: #f4f7fe;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #141720;
+  transform: scale(1.05);
+}
+
+.poni-shelf-dropzone.drag-active {
+  background: rgba(62, 145, 255, 0.16);
+  border-color: var(--accent-primary);
+  transform: scale(0.99);
+}
+
+.poni-shelf-dropzone.drag-active .poni-dropzone-icon {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.poni-dropzone-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(62, 145, 255, 0.2);
+  border: 1px solid rgba(62, 145, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #93c5fd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.poni-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.poni-dropzone-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  letter-spacing: -0.015em;
+}
+
+.poni-dropzone-sub {
+  font-size: 10px;
+  font-weight: 400;
+  color: rgba(226, 232, 244, 0.6);
+}
+
+/* ── State 2: Active File Workspace ── */
+.poni-shelf-active-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Active File as One UI 9 Floating Stadium Pill */
+.poni-shelf-active-file {
+  flex-shrink: 0;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-sizing: border-box;
+}
+
+.poni-active-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(62, 145, 255, 0.22);
+  border: 1px solid rgba(62, 145, 255, 0.34);
+  color: #93c5fd;
+}
+
+.poni-active-thumb.cat-word {
+  background: rgba(62, 145, 255, 0.22);
+  border-color: rgba(62, 145, 255, 0.36);
+  color: #82bcff;
+}
+
+.poni-active-thumb.cat-excel {
+  background: rgba(33, 163, 102, 0.2);
+  border-color: rgba(33, 163, 102, 0.34);
+  color: #4cc38a;
+}
+
+.poni-active-thumb.cat-powerpoint {
+  background: rgba(251, 146, 60, 0.2);
+  border-color: rgba(251, 146, 60, 0.34);
+  color: #fdba74;
+}
+
+.poni-active-thumb.cat-pdf {
+  background: rgba(248, 113, 113, 0.2);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #fca5a5;
+}
+
+.poni-active-thumb.cat-text,
+.poni-active-thumb.cat-other {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f4f7fe;
+}
+
+.poni-active-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+
+.poni-active-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.poni-active-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.poni-active-badge {
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 0.5px 6px;
+  border-radius: 999px;
+  background: rgba(62, 145, 255, 0.2);
+  color: #93c5fd;
+  letter-spacing: 0.03em;
+}
+
+.poni-active-badge.cat-pdf {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.poni-active-badge.cat-excel {
+  background: rgba(33, 163, 102, 0.2);
+  color: #4cc38a;
+}
+
+.poni-active-badge.cat-powerpoint {
+  background: rgba(251, 146, 60, 0.2);
+  color: #fdba74;
+}
+
+.poni-active-cat,
+.poni-active-size {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.poni-active-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(226, 232, 244, 0.72);
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.poni-active-remove:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.poni-active-remove:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.poni-active-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Processing Card (One UI 9 Frosted Surface) ── */
+.poni-shelf-processing-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: rgba(62, 145, 255, 0.12);
+  border: 1px solid rgba(62, 145, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--accent-primary);
+}
+
+.oneui-spin {
+  animation: oneui-rotate 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes oneui-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.poni-processing-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.poni-processing-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.poni-processing-sub {
+  font-size: 9.5px;
+  color: rgba(226, 232, 244, 0.65);
+}
+
+/* ── Image Mode: Dual One UI 9 Frosted Bento Cards ── */
+.poni-shelf-actions-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.poni-action-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085);
+}
+
+.poni-action-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.poni-action-box-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f4f7fe;
+  letter-spacing: -0.01em;
+}
+
+.poni-action-box-hint {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.58);
+  font-variant-numeric: tabular-nums;
+}
+
+.poni-quality-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.poni-q-pill {
+  padding: 3px 3px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: rgba(226, 232, 244, 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.poni-q-pill:hover {
+  color: #ffffff;
+}
+
+.poni-q-pill.active {
+  background: #f4f7fe;
+  color: #141720;
+}
+
+.poni-action-exec-btn {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.poni-action-exec-btn.primary {
+  background: var(--accent-primary);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.poni-action-exec-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.poni-action-exec-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.poni-convert-btns {
+  display: flex;
+  align-items: center;
+  gap: 4.5px;
+  flex-wrap: wrap;
+}
+
+.poni-fmt-btn {
+  flex: 1;
+  min-width: 42px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f4f7fe;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.poni-fmt-btn:hover:not(:disabled) {
+  background: #f4f7fe;
+  border-color: #f4f7fe;
+  color: #141720;
+}
+
+.poni-fmt-btn.pdf-accent {
+  background: rgba(62, 145, 255, 0.22);
+  border-color: rgba(62, 145, 255, 0.36);
+  color: #bfdbfe;
+}
+
+.poni-fmt-btn.pdf-accent:hover:not(:disabled) {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.poni-fmt-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.poni-convert-note {
+  font-size: 9px;
+  color: rgba(226, 232, 244, 0.52);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Document Mode: One UI 9 Full-Width Frosted Convert Card ── */
+.poni-doc-convert-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085);
+}
+
+.poni-doc-convert-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poni-doc-targets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 6px;
+}
+
+.poni-doc-target-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding: 7px 12px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  text-align: left;
+}
+
+.poni-doc-target-btn:hover:not(:disabled) {
+  background: #f4f7fe;
+  border-color: #f4f7fe;
+}
+
+.poni-doc-target-btn:hover:not(:disabled) .poni-doc-target-ext {
+  color: #141720;
+}
+
+.poni-doc-target-btn:hover:not(:disabled) .poni-doc-target-hint {
+  color: rgba(20, 23, 32, 0.68);
+}
+
+.poni-doc-target-btn.fmt-pdf {
+  background: rgba(62, 145, 255, 0.2);
+  border-color: rgba(62, 145, 255, 0.36);
+}
+
+.poni-doc-target-btn.fmt-pdf .poni-doc-target-ext {
+  color: #bfdbfe;
+}
+
+.poni-doc-target-btn.fmt-pdf:hover:not(:disabled) {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.poni-doc-target-btn.fmt-pdf:hover:not(:disabled) .poni-doc-target-ext,
+.poni-doc-target-btn.fmt-pdf:hover:not(:disabled) .poni-doc-target-hint {
+  color: #ffffff;
+}
+
+.poni-doc-target-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.poni-doc-target-ext {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+}
+
+.poni-doc-target-hint {
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(226, 232, 244, 0.62);
+}
+
+/* ── Unsupported Card ── */
+.poni-unsupported-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  font-size: 10.5px;
+  color: rgba(226, 232, 244, 0.8);
+}
+
+/* ── Result Card (One UI 9 Frosted Completion Surface) ── */
+.poni-shelf-result-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: rgba(62, 145, 255, 0.11);
+  border: 1px solid rgba(62, 145, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.poni-result-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.poni-result-success-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7.5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: #f4f7fe;
+  color: #141720;
+  flex-shrink: 0;
+}
+
+.poni-result-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poni-result-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poni-result-sizes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: rgba(226, 232, 244, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
+.poni-result-sizes strong {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.poni-result-saved {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.poni-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poni-result-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4.5px 11px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.poni-result-btn.open {
+  flex: 1;
+  background: var(--accent-primary);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.poni-result-btn.open:hover {
+  background: var(--accent-hover);
+}
+
+.poni-result-btn.new-file {
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f7fe;
+}
+
+.poni-result-btn.new-file:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── Recent History (One UI 9 Floating Stadium Pills) ── */
+.poni-shelf-history-section {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.poni-history-label {
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(226, 232, 244, 0.56);
+  padding-left: 4px;
+}
+
+.poni-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
+}
+
+.poni-history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+  padding: 3px 9px 3px 6px;
+  font-size: 9.5px;
+}
+
+.poni-history-badge {
+  font-size: 8px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 5.5px;
+  flex-shrink: 0;
+}
+
+.poni-history-badge.compres {
+  color: #141720;
+  background: rgba(244, 247, 254, 0.9);
+}
+
+.poni-history-badge.convert {
+  color: #bfdbfe;
+  background: rgba(62, 145, 255, 0.22);
+}
+
+.poni-history-name {
+  flex: 1;
+  min-width: 0;
+  color: #f4f7fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poni-history-size {
+  color: rgba(226, 232, 244, 0.6);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.poni-history-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(226, 232, 244, 0.65);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease;
+}
+
+.poni-history-open-btn:hover {
+  color: var(--accent-primary);
+}
+
+/* ── Toast Feedback ── */
+.poni-shelf-toast {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 20, 32, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f3f6fc;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ADAPTIVE FROSTED GLASS CARDS OVER ONE UI WEATHER BACKDROP
+   Meniru kejernihan kartu kaca gelap-transparan di Samsung One UI Weather
+   ═══════════════════════════════════════════════════════════ */
+.poni-notch-container[data-weather-bg="true"] .oneui-media-card {
+  background: rgba(13, 29, 48, 0.46);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-media-card.has-art .oneui-media-bg {
+  opacity: 0.64;
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-media-card.has-art .oneui-media-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 22, 38, 0.34) 0%,
+    rgba(10, 22, 38, 0.24) 44%,
+    rgba(8, 18, 32, 0.62) 100%
+  );
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-conn-pill,
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-dock,
+.poni-notch-container[data-weather-bg="true"] .oneui-sys-card,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-item,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-empty,
+.poni-notch-container[data-weather-bg="true"] .poni-shelf-dropzone,
+.poni-notch-container[data-weather-bg="true"] .poni-shelf-active-file,
+.poni-notch-container[data-weather-bg="true"] .poni-action-box,
+.poni-notch-container[data-weather-bg="true"] .poni-doc-convert-card,
+.poni-notch-container[data-weather-bg="true"] .poni-history-item,
+.poni-notch-container[data-weather-bg="true"] .poni-control-detail-view .network-list-item,
+.poni-notch-container[data-weather-bg="true"] .poni-control-detail-view .active-network-card,
+/* Tab Tugas - none in adaptive background; all use base frosted styles so weather backdrop shows through */
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-pill-slider,
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-mic-pill,
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-circle-btn.side,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-pill,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-pill-main,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-squircle,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-chevron-btn,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-chevron-btn.rotated,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-chevron-btn:hover,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-chevron-btn:focus-visible,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-expanded-footer,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-app-source,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-inline-actions,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill:hover,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill:focus-visible,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill.primary,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill.primary:hover,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-group-expanded {
+  background: rgba(14, 32, 52, 0.42);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Text elements inside notification pill should remain transparent over the pill background */
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-text,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-row1,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-heading,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-time,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-body {
+  background: transparent;
+}
+
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-qp-conn-pill,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-qp-dock,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-sys-card,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-notif-item,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-notif-empty,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-shelf-dropzone,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-shelf-active-file,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-action-box,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-doc-convert-card,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-history-item,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-control-detail-view .network-list-item,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .poni-control-detail-view .active-network-card,
+/* Tab Tugas - none in adaptive background; all use base frosted styles so weather backdrop shows through */
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-qp-pill-slider,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-qp-mic-pill,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-qp-circle-btn.side,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-pill,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-pill-main,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-squircle,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-chevron-btn,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-chevron-btn.rotated,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-chevron-btn:hover,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-chevron-btn:focus-visible,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-expanded-footer,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-app-source,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-inline-actions,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-action-pill,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-action-pill:hover,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-action-pill:focus-visible,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-action-pill.primary,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-action-pill.primary:hover,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-group-expanded {
+  background: rgba(14, 32, 52, 0.42);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Text elements inside notification pill should remain transparent over the pill background (bright tone) */
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-text,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-row1,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-heading,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-time,
+.poni-notch-container[data-weather-bg="true"][data-weather-tone="bright"] .oneui-notif-body {
+  background: transparent;
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-chevron-btn:focus-visible,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-expanded-footer,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-app-source,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-inline-actions,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill:hover,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill:focus-visible,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill.primary,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-action-pill.primary:hover,
+.poni-notch-container[data-weather-bg="true"] .oneui-notif-group-expanded {
+  background: rgba(14, 32, 52, 0.42);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-circle-btn.side.is-active {
+  background: #f4f7fe;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.poni-notch-container[data-weather-bg="true"] .poni-shelf-chip-btn,
+.poni-notch-container[data-weather-bg="true"] .poni-shelf-root-btn,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-clear-all,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-expand-btn {
+  background: rgba(14, 32, 52, 0.46);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(244, 249, 255, 0.92);
+}
+
+.poni-notch-container[data-weather-bg="true"] .poni-shelf-chip-btn.convert {
+  background: rgba(62, 145, 255, 0.42);
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #ffffff;
+}
+
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-conn-sub,
+.poni-notch-container[data-weather-bg="true"] .oneui-qp-dock-label,
+.poni-notch-container[data-weather-bg="true"] .oneui-sys-meta,
+.poni-notch-container[data-weather-bg="true"] .oneui-sys-meta-text,
+.poni-notch-container[data-weather-bg="true"] .oneui-sys-disk-stat,
+.poni-notch-container[data-weather-bg="true"] .poni-dropzone-sub,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-body,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-time,
+.poni-notch-container[data-weather-bg="true"] .poni-notif-header-title {
+  color: rgba(235, 245, 255, 0.82);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   6. MODUL TUGAS (Samsung One UI 9 Reminder Frosted List)
+   Daftar ringkas + form tambah/ubah (chip, stepper, saklar)
+   ═══════════════════════════════════════════════════════════ */
+.oneui-todo-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+
+.oneui-todo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.oneui-todo-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.oneui-todo-seg-btn {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(235, 240, 250, 0.85);
+  background: transparent;
+  border: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.oneui-todo-seg-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: none;
+  color: #ffffff;
+}
+
+.oneui-todo-seg-btn.active {
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-color: none;
+}
+
+.oneui-todo-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3.5px 10.5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.oneui-todo-new:hover {
+  background: var(--accent-primary-hover);
+}
+
+.oneui-todo-new:active {
+  transform: scale(0.96);
+}
+
+.oneui-todo-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.oneui-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 9px 3px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+  transition: background 0.14s ease, opacity 0.18s ease;
+}
+
+.oneui-todo-item:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.oneui-todo-item.is-done {
+  opacity: 0.55;
+}
+
+.oneui-todo-item.is-overdue {
+  border-color: rgba(255, 107, 107, 0.5);
+}
+
+.oneui-todo-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  color: #ffffff;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.oneui-todo-item.prio-high .oneui-todo-check { border-color: #ff6b6b; }
+.oneui-todo-item.prio-medium .oneui-todo-check { border-color: #ffb84d; }
+
+.oneui-todo-item.is-done .oneui-todo-check {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.oneui-todo-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.oneui-todo-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f4f7fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+}
+
+.oneui-todo-item.is-done .oneui-todo-text {
+  text-decoration: line-through;
+}
+
+.oneui-todo-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  color: rgba(226, 232, 244, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.oneui-todo-item.is-overdue .oneui-todo-meta {
+  color: #ff8a8a;
+}
+
+.oneui-todo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #8fb8ff;
+}
+
+.oneui-todo-dot.prio-high { background: #ff6b6b; }
+.oneui-todo-dot.prio-medium { background: #ffb84d; }
+.oneui-todo-dot.prio-low { background: #8fb8ff; }
+
+.oneui-todo-icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.oneui-todo-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink-primary);
+}
+
+.oneui-todo-icon-btn.danger:hover {
+  color: #ff8a8a;
+}
+
+.oneui-todo-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.oneui-todo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 10px;
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085);
+}
+
+.oneui-todo-clear {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  border-radius: var(--radius-pill);
+  background: rgba(62, 145, 255, 0.2);
+  border: 1px solid rgba(62, 145, 255, 0.34);
+}
+
+.oneui-todo-clear:hover {
+  color: var(--accent-primary-hover);
+}
+
+/* ── Form Tambah / Ubah Tugas ── */
+.oneui-todo-form {
+  gap: 7px;
+}
+
+.oneui-todo-form-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.oneui-todo-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 8px 3px 4px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(235, 240, 250, 0.85);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.oneui-todo-back:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.oneui-todo-form-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.oneui-todo-save {
+  justify-self: end;
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.oneui-todo-save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.oneui-todo-save:not(:disabled):hover {
+  background: var(--accent-primary-hover);
+}
+
+.oneui-todo-name {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  outline: none;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-family: inherit;
+  user-select: text;
+  flex-shrink: 0;
+}
+
+.oneui-todo-name::placeholder {
+  color: var(--ink-muted);
+}
+
+.oneui-todo-name:focus {
+  border-color: var(--accent-primary);
+}
+
+.oneui-todo-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.oneui-todo-field-label {
+  width: 52px;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(235, 240, 250, 0.85);
+}
+
+.oneui-todo-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.oneui-todo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(235, 240, 250, 0.85);
+  white-space: nowrap;
+}
+
+.oneui-todo-chip:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.oneui-todo-chip.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.oneui-todo-chip.prio-high.active { background: #e5484d; border-color: #e5484d; }
+.oneui-todo-chip.prio-medium.active { background: #d98a1c; border-color: #d98a1c; }
+.oneui-todo-chip.prio-low.active { background: #4c7fd6; border-color: #4c7fd6; }
+
+.oneui-todo-chip .oneui-todo-dot {
+  background: currentColor;
+}
+
+.oneui-todo-when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085);
+  flex-shrink: 0;
+}
+
+.oneui-todo-stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.oneui-todo-stepper button {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+}
+
+.oneui-todo-stepper button:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.oneui-todo-stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.oneui-todo-stepper-value {
+  min-width: 24px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.oneui-todo-stepper-value.wide {
+  min-width: 92px;
+}
+
+.oneui-todo-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.oneui-todo-switch-track {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 0.18s ease;
+}
+
+.oneui-todo-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oneui-todo-switch.on {
+  color: var(--ink-primary);
+}
+
+.oneui-todo-switch.on .oneui-todo-switch-track {
+  background: var(--accent-primary);
+}
+
+.oneui-todo-switch.on .oneui-todo-switch-thumb {
+  transform: translateX(11px);
+}
+
+.oneui-todo-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.oneui-todo-colon {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .oneui-todo-form,
+  .oneui-todo-item,
+  .oneui-todo-seg-btn,
+  .oneui-todo-chip,
+  .oneui-todo-new,
+  .oneui-todo-back,
+  .oneui-todo-save,
+  .oneui-todo-clear,
+  .oneui-todo-stepper button,
+  .oneui-todo-switch-track,
+  .oneui-todo-switch-thumb,
+  .oneui-todo-icon-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Inline validation error */
+.oneui-todo-error {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 500;
+  color: #ff8a8a;
+}
+
+/* Undo toast */
+.oneui-todo-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 20, 32, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f3f6fc;
+  font-size: 10px;
+  font-weight: 600;
+  animation: oneui-todo-toast-in 0.18s ease-out;
+}
+
+@keyframes oneui-todo-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.oneui-todo-toast-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.oneui-todo-toast-undo:hover {
+  background: var(--accent-primary-hover);
+}
+
+.oneui-todo-toast-undo:active {
+  transform: scale(0.96);
+}
