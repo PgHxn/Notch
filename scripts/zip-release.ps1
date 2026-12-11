@@ -15,11 +15,11 @@ foreach ($f in $files) {
     if (-not (Test-Path $f)) { throw "File tidak ada: $f" }
 }
 
-# Build Full: sertakan sidecar Xeno bila sudah ada (dibuat di Step 9).
+# Build Full: sertakan sidecar Xena bila sudah ada (dibuat di Step 9).
 if ($Full) {
-    $sidecar = Join-Path $rel 'xeno-core.exe'
+    $sidecar = Join-Path $rel 'xena-core.exe'
     if (Test-Path $sidecar) { $files += $sidecar }
-    else { Write-Warning "xeno-core.exe belum ada, zip Full dibuat tanpa sidecar." }
+    else { Write-Warning "xena-core.exe belum ada, zip Full dibuat tanpa sidecar." }
 }
 
 if (Test-Path $zip) { Remove-Item $zip -Force }

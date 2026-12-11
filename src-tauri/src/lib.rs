@@ -9,6 +9,8 @@ mod nightlight;
 mod system;
 mod notifications;
 mod file_ops;
+#[cfg(feature = "xena")]
+mod xena;
 
 use tauri::Manager;
 
@@ -88,6 +90,8 @@ pub fn run() {
             commands::pick_file,
             commands::open_external_url,
             commands::get_device_location,
+            #[cfg(feature = "xena")]
+            xena::xena_session,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

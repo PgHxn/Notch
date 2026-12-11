@@ -26,6 +26,8 @@ pub fn update_island_size(app: AppHandle, state: String, tab: Option<String>) {
                 "shelf" => (480.0, 236.0),          // Workspace File & Konversi ringkas
                 "system" => (464.0, 246.0),         // Monitor resource CPU, RAM, Network, Disk ringkas tanpa terpotong
                 "todo" => (464.0, 262.0),           // Daftar tugas dengan tenggat & prioritas
+                #[cfg(feature = "xena")]
+                "xena" => (464.0, 262.0),           // Panel Xena (build Full)
                 _ => (448.0, 192.0),
             }
         } else {

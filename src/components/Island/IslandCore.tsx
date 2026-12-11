@@ -11,6 +11,7 @@ import {
   ListChecks,
   ArrowUpRight,
 } from "lucide-react";
+import type { XenaSlot } from "./xenaSlot";
 import { useIslandState } from "../../hooks/useIslandState";
 import { useSpotifyMedia } from "../../hooks/useSpotifyMedia";
 import { useHudState } from "../../hooks/useHudState";
@@ -51,7 +52,7 @@ const TABS: TabItem[] = [
   { id: "shelf",   Icon: FolderArchive, label: "File" },
 ];
 
-export default function IslandCore() {
+export default function IslandCore({ ext }: { ext?: XenaSlot }) {
   const {
     state,
     activeTab,
@@ -140,6 +141,12 @@ export default function IslandCore() {
   const [weatherPreviewScene, setWeatherPreviewScene] = useState<WeatherScene | "auto">("auto");
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const todoFormOpenRef = useRef(false);
+  const [xenaOpen, setXenaOpen] = useState(false);
+  const xenaLockRef = useRef(false);
+  xenaLockRef.current = Boolean(ext?.lock);
+  const xenaWantsOpen = Boolean(ext?.wantsOpen);
+  const xenaHudOn = Boolean(ext?.hud);
+  const isCollapseLocked = () => todoFormOpenRef.current || xenaLockRef.current;
 
   const handleToggleWeatherBg = useCallback(() => {
     setWeatherBgEnabled((prev) => {
@@ -227,6 +234,7 @@ export default function IslandCore() {
   }, [state, activeTab, fetchNotifications]);
 
   const safeCollapse = useCallback(() => {
+    setXenaOpen(false);
     setIsNotifFull(false);
     setIsControlDetail(false);
     collapse();
@@ -352,6 +360,8 @@ export default function IslandCore() {
       } else {
         idleVariant = "hud";
       }
+    } else if (xenaHudOn) {
+      idleVariant = "hud";
     } else if (hasLyrics && currentLine) {
       const is2Lines = currentLine.length > 22;
       if (is2Lines) {
@@ -362,7 +372,34 @@ export default function IslandCore() {
     }
 
     invoke(COMMANDS.UPDATE_ISLAND_SIZE, { state: "idle", tab: idleVariant }).catch(() => {});
-  }, [state, hasLyrics, currentLine, unreadNotifsCount, isHudActive, hud]);
+  }, [state, hasLyrics, currentLine, unreadNotifsCount, isHudActive, hud, xenaHudOn]);
+
+  // Kartu Izin Xena: paksa poni terbuka di panel Xena dan jangan menutup sebelum diputuskan.
+  useEffect(() => {
+    if (!xenaWantsOpen) return;
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+    setXenaOpen(true);
+    if (stateRef.current !== "expanded") expand();
+  }, [xenaWantsOpen, expand]);
+
+  // Ukuran jendela mengikuti panel Xena (buka/tutup).
+  useEffect(() => {
+    if (!ext || state !== "expanded") return;
+    invoke(COMMANDS.UPDATE_ISLAND_SIZE, {
+      state: "expanded",
+      tab: xenaOpen
+        ? ext!.panelTab
+        : activeTab === "notif" && isNotifFull
+        ? "notif-full"
+        : activeTab === "control" && isControlDetail
+        ? "control-detail"
+        : activeTab,
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [xenaOpen, state]);
 
   const handleNotifFullChange = (full: boolean) => {
     setIsNotifFull(full);
@@ -389,7 +426,8 @@ export default function IslandCore() {
   };
 
   const handleTabChange = (tabId: WidgetTab) => {
-    if (tabId === activeTab) return;
+    if (tabId === activeTab && !xenaOpen) return;
+    setXenaOpen(false);
     const prevIdx = TABS.findIndex((t) => t.id === activeTab);
     const nextIdx = TABS.findIndex((t) => t.id === tabId);
     if (prevIdx !== -1 && nextIdx !== -1) {
@@ -533,12 +571,12 @@ export default function IslandCore() {
 
   // Mouse leave menutup notch kembali ke bezel
   const handleMouseLeave = () => {
-    if (state === "expanded" && !todoFormOpenRef.current) {
+    if (state === "expanded" && !isCollapseLocked()) {
       if (leaveTimerRef.current) {
         clearTimeout(leaveTimerRef.current);
       }
       leaveTimerRef.current = setTimeout(() => {
-        if (!todoFormOpenRef.current) safeCollapse();
+        if (!isCollapseLocked()) safeCollapse();
       }, 450);
     }
   };
@@ -549,24 +587,24 @@ export default function IslandCore() {
 
     const handleWindowMouseOut = (e: MouseEvent) => {
       // e.relatedTarget === null menandakan kursor telah keluar dari seluruh batas window
-      if (!e.relatedTarget && !todoFormOpenRef.current) {
+      if (!e.relatedTarget && !isCollapseLocked()) {
         if (leaveTimerRef.current) {
           clearTimeout(leaveTimerRef.current);
         }
         leaveTimerRef.current = setTimeout(() => {
-          if (!todoFormOpenRef.current) safeCollapse();
+          if (!isCollapseLocked()) safeCollapse();
         }, 450);
       }
     };
 
     const handleBlur = () => {
       // Saat pengguna mengklik aplikasi lain atau area desktop
-      if (todoFormOpenRef.current) return;
+      if (isCollapseLocked()) return;
       if (leaveTimerRef.current) {
         clearTimeout(leaveTimerRef.current);
       }
       leaveTimerRef.current = setTimeout(() => {
-        if (!todoFormOpenRef.current) safeCollapse();
+        if (!isCollapseLocked()) safeCollapse();
       }, 250);
     };
 
@@ -580,7 +618,7 @@ export default function IslandCore() {
   }, [state, safeCollapse]);
 
   const handleBackdropClick = () => {
-    if (state === "expanded") {
+    if (state === "expanded" && !xenaWantsOpen) {
       if (leaveTimerRef.current) {
         clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = null;
@@ -644,7 +682,9 @@ export default function IslandCore() {
         data-weather-bg={isWeatherBgVisible ? "true" : "false"}
         data-weather-tone={resolvedWeather.tone}
         data-tab={
-          activeTab === "notif" && isNotifFull
+          xenaOpen
+            ? ext!.panelTab
+            : activeTab === "notif" && isNotifFull
             ? "notif-full"
             : activeTab === "control" && isControlDetail
             ? "control-detail"
@@ -675,7 +715,10 @@ export default function IslandCore() {
         }}
       >
         {/* ── State 1: Notch Tertutup (Idle di Bezel Layar atau HUD Aktif) ── */}
-        {state === "idle" && (
+        {state === "idle" && ext?.hud && !isHudActive && !isDraggingFile && (
+          <div className="notch-closed ext-hud-host">{ext.hud}</div>
+        )}
+        {state === "idle" && !(ext?.hud && !isHudActive && !isDraggingFile) && (
           <NotchClosed
             media={media}
             hud={hud}
@@ -718,7 +761,7 @@ export default function IslandCore() {
             {/* ── Module Tabs Header ── */}
             <div className="poni-tabs-header">
               <div className="poni-tabs-list" ref={tabsListRef}>
-                {tabSlider.ready && (
+                {tabSlider.ready && !xenaOpen && (
                   <span
                     className={`poni-tab-slider ${tabSlider.animate ? "animate" : ""}`}
                     style={{
@@ -736,7 +779,7 @@ export default function IslandCore() {
                       ref={(el) => {
                         tabBtnRefs.current[tab.id] = el;
                       }}
-                      className={`poni-tab-btn ${activeTab === tab.id ? "active" : ""}`}
+                      className={`poni-tab-btn ${activeTab === tab.id && !xenaOpen ? "active" : ""}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleTabChange(tab.id);
@@ -762,10 +805,17 @@ export default function IslandCore() {
                   );
                 })}
               </div>
+              {ext?.renderOrb({ open: xenaOpen, onToggle: () => setXenaOpen((o) => !o) })}
             </div>
 
             {/* ── Active Module View ── */}
             <div className="poni-module-content">
+              {ext && xenaOpen && (
+                <div className="poni-page-stage dir-none">
+                  {ext.renderPanel({ onClose: () => setXenaOpen(false) })}
+                </div>
+              )}
+              {!(ext && xenaOpen) && (
               <div key={activeTab} className={`poni-page-stage dir-${tabDir}`}>
                 {activeTab === "music" && (
                   <MusicWidget
@@ -824,6 +874,7 @@ export default function IslandCore() {
                   />
                 )}
               </div>
+              )}
             </div>
 
             {/* ── One UI 9 Now Brief Footer Strip ── */}

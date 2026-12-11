@@ -26,3 +26,8 @@ Thumbs.db
 
 # Release artifacts
 *.zip
+
+# Xena Core (Python)
+xena-ai/.venv/
+xena-ai/**/__pycache__/
+xena-ai/.pytest_cache/

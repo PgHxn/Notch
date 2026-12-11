@@ -7,9 +7,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "dev:full": "tauri dev -f xeno -c src-tauri/tauri.full.conf.json",
+    "dev:full": "tauri dev -f xena -c src-tauri/tauri.full.conf.json",
     "release": "tauri build && powershell -ExecutionPolicy Bypass -File scripts/zip-release.ps1",
-    "release:full": "tauri build -f xeno -c src-tauri/tauri.full.conf.json && powershell -ExecutionPolicy Bypass -File scripts/zip-release.ps1 -Full"
+    "release:full": "tauri build -f xena -c src-tauri/tauri.full.conf.json && powershell -ExecutionPolicy Bypass -File scripts/zip-release.ps1 -Full"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",

@@ -14,10 +14,10 @@ lto = "thin"         # ThinLTO jauh lebih cepat
 opt-level = "s"      # optimasi ukuran binary
 strip = true         # strip simbol debug
 
-# Build Full (Xeno). Default mati: build Lite tidak memuat kode Xeno.
-# Aktifkan lewat `tauri build -f xeno`. Gate kode sidecar dengan #[cfg(feature = "xeno")].
+# Build Full (Xena). Default mati: build Lite tidak memuat kode Xena.
+# Aktifkan lewat `tauri build -f xena`. Gate kode sidecar dengan #[cfg(feature = "xena")].
 [features]
-xeno = []
+xena = []
 
 [lib]
 name = "windows_island_lib"

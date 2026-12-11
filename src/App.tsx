@@ -1,21 +1,19 @@
 import { lazy, Suspense } from "react";
 import IslandCore from "./components/Island/IslandCore";
-import { XENO_ENABLED } from "./components/xeno/flag";
+import { XENA_ENABLED } from "./components/xena/flag";
 
-// Dead-code di build Lite: kondisi konstan membuat chunk Xeno tidak ikut bundle.
-const XenoRoot = XENO_ENABLED ? lazy(() => import("./components/xeno/XenoRoot")) : null;
+// Kondisi konstan: di build Lite chunk Xena dibuang oleh bundler.
+const XenaShell = XENA_ENABLED ? lazy(() => import("./components/xena/XenaShell")) : null;
 
 function App() {
-  return (
-    <>
-      <IslandCore />
-      {XenoRoot && (
-        <Suspense fallback={null}>
-          <XenoRoot />
-        </Suspense>
-      )}
-    </>
-  );
+  if (XenaShell) {
+    return (
+      <Suspense fallback={null}>
+        <XenaShell />
+      </Suspense>
+    );
+  }
+  return <IslandCore />;
 }
 
 export default App;

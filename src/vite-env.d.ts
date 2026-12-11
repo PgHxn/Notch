@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_XENO_ENABLED?: string;
+  readonly VITE_XENA_ENABLED?: string;
 }
 
 interface ImportMeta {
