@@ -16,9 +16,16 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_store::Builder::new().build())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_store::Builder::new().build());
+    // Push-to-Talk Xena: hanya build Full.
+    #[cfg(feature = "xena")]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+
+    builder
         .setup(|app| {
+            #[cfg(feature = "xena")]
+            app.manage(xena::PttState::default());
+
             let win = app.get_webview_window("main").unwrap();
             window::setup_island_window(&win);
             window::start_smart_dodge_monitor(app.handle().clone());
@@ -96,6 +103,8 @@ pub fn run() {
             xena::open_xena_settings,
             #[cfg(feature = "xena")]
             xena::close_xena_settings,
+            #[cfg(feature = "xena")]
+            xena::xena_set_ptt,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

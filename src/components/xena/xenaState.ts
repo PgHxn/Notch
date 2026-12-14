@@ -40,6 +40,8 @@ export interface XenaUiState {
   brain: BrainStatus;
   /** Pemberitahuan singkat yang tampil sementara di Now Bar. */
   notice: XenaNotice | null;
+  /** true = balasan hanya teks (suara dibisukan). */
+  muted: boolean;
 }
 
 export const initialUi: XenaUiState = {
@@ -49,6 +51,7 @@ export const initialUi: XenaUiState = {
   approval: null,
   brain: { mode: "none", label: "Menghubungkan…", needsSetup: false },
   notice: null,
+  muted: false,
 };
 
 export type XenaAction =
@@ -58,6 +61,7 @@ export type XenaAction =
   | { type: "notice"; text: string }
   | { type: "notice_clear"; id: number }
   | { type: "brain"; brain: BrainStatus }
+  | { type: "muted"; muted: boolean }
   | { type: "approval"; approval: XenaApproval }
   | { type: "approval_done"; id?: string }
   | { type: "reset" };
@@ -87,13 +91,15 @@ export function xenaReducer(state: XenaUiState, action: XenaAction): XenaUiState
       return state.notice?.id === action.id ? { ...state, notice: null } : state;
     case "brain":
       return { ...state, brain: action.brain };
+    case "muted":
+      return state.muted === action.muted ? state : { ...state, muted: action.muted };
     case "approval":
       return { ...state, approval: action.approval };
     case "approval_done":
       if (action.id && state.approval && state.approval.id !== action.id) return state;
       return { ...state, approval: null };
     case "reset":
-      return { ...initialUi, brain: state.brain };
+      return { ...initialUi, brain: state.brain, muted: state.muted };
   }
 }
 

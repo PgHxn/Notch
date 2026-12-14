@@ -100,3 +100,148 @@ def test_batas_jumlah_provider(tmp_path):
         store.upsert_provider(make())
     with pytest.raises(ValueError):
         store.upsert_provider(make())
+
+
+# ── Pengaturan suara ────────────────────────────────────────
+import pytest as _pytest
+
+from app.settings_store import DEFAULT_PTT, SettingsStore as _Store, clean_ptt
+
+
+def test_pengaturan_suara_bawaan_dan_tersimpan(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    s = store.settings
+    assert (s.ptt_shortcut, s.mic_device, s.stt_model) == (DEFAULT_PTT, None, "base")
+    store.update({"ptt_shortcut": "ctrl + shift + F9", "mic_device": "Mic USB", "stt_model": "tiny"})
+    again = _Store(tmp_path / "s.json").settings
+    assert (again.ptt_shortcut, again.mic_device, again.stt_model) == ("ctrl+shift+F9", "Mic USB", "tiny")
+    store.update({"mic_device": ""})
+    assert _Store(tmp_path / "s.json").settings.mic_device is None
+
+
+@_pytest.mark.parametrize("value", ["Space", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+@", "", "a+b+c+d+e+f", 5, None])
+def test_kombinasi_ptt_tidak_valid(value):
+    with _pytest.raises(ValueError):
+        clean_ptt(value)
+
+
+def test_pengaturan_suara_rusak_di_file_jatuh_ke_bawaan(tmp_path):
+    import json
+
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"ptt_shortcut": "ngawur", "mic_device": 5, "stt_model": "raksasa"}), encoding="utf-8")
+    s = _Store(path).settings
+    assert (s.ptt_shortcut, s.mic_device, s.stt_model) == (DEFAULT_PTT, None, "base")
+
+
+def test_update_suara_tidak_valid_tidak_mengubah_apa_apa(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    with _pytest.raises(ValueError):
+        store.update({"stt_model": "raksasa"})
+    assert store.settings.stt_model == "base"
+
+
+def _provider(store, kind="openai_compat", name="Kenari"):
+    from app.settings_store import provider_from_input
+
+    cfg = provider_from_input({"kind": kind, "name": name, "base_url": "https://kenari.id/v1", "model": "m", "needs_key": False}, {p.id for p in store.settings.providers})
+    store.upsert_provider(cfg)
+    return cfg
+
+
+def test_mesin_stt_api_dan_batas_harian(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    s = store.settings
+    assert (s.stt_engine, s.stt_provider_id, s.stt_api_model, s.api_daily_minutes) == ("local", None, "", 30)
+    cfg = _provider(store)
+    store.update({"stt_engine": "api", "stt_provider_id": cfg.id, "stt_api_model": "  stt-id-1 ", "api_daily_minutes": 45})
+    again = _Store(tmp_path / "s.json").settings
+    assert (again.stt_engine, again.stt_provider_id, again.stt_api_model, again.api_daily_minutes) == ("api", cfg.id, "stt-id-1", 45)
+    store.update({"stt_provider_id": None, "stt_api_model": ""})
+    assert (_Store(tmp_path / "s.json").settings.stt_provider_id, _Store(tmp_path / "s.json").settings.stt_api_model) == (None, "")
+
+
+def test_provider_stt_harus_ada_dan_kompatibel_openai(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    gemini = _provider(store, kind="gemini", name="Gemini")
+    for bad in ("tidak-ada", gemini.id, 5):
+        with _pytest.raises(ValueError, match="kompatibel OpenAI"):
+            store.update({"stt_provider_id": bad})
+    assert store.settings.stt_provider_id is None
+
+
+@_pytest.mark.parametrize("values", [{"stt_engine": "awan"}, {"stt_engine": "groq"}, {"api_daily_minutes": 0}, {"api_daily_minutes": 601}, {"api_daily_minutes": "30"}, {"api_daily_minutes": True}, {"api_daily_minutes": 2.5}, {"stt_api_model": "x" * 200}])
+def test_pengaturan_stt_api_tidak_valid(tmp_path, values):
+    store = _Store(tmp_path / "s.json")
+    with _pytest.raises(ValueError):
+        store.update(values)
+    s = store.settings
+    assert (s.stt_engine, s.api_daily_minutes, s.stt_api_model) == ("local", 30, "")
+
+
+def test_pengaturan_lama_groq_dimigrasikan(tmp_path):
+    import json
+
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"stt_engine": "groq", "groq_daily_minutes": 90}), encoding="utf-8")
+    s = _Store(path).settings
+    assert (s.stt_engine, s.api_daily_minutes) == ("api", 90)
+
+
+def test_pengaturan_stt_rusak_di_file_jatuh_ke_bawaan(tmp_path):
+    import json
+
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"stt_engine": "awan", "api_daily_minutes": -4, "stt_provider_id": 5, "stt_api_model": 7}), encoding="utf-8")
+    s = _Store(path).settings
+    assert (s.stt_engine, s.api_daily_minutes, s.stt_provider_id, s.stt_api_model) == ("local", 30, None, "")
+
+
+# ── Suara balasan (TTS) ─────────────────────────────────────
+def test_pengaturan_tts_bawaan_dan_tersimpan(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    s = store.settings
+    assert (s.tts_muted, s.tts_engine, s.tts_voice, s.tts_read_all, s.tts_provider_id, s.tts_api_model, s.tts_api_voice, s.tts_api_daily_chars) == (
+        False, "edge", "id-ID-GadisNeural", False, None, "", "", 5000)
+    cfg = _provider(store)
+    store.update({"tts_muted": True, "tts_engine": "api", "tts_voice": "id-ID-ArdiNeural", "tts_read_all": True, "tts_provider_id": cfg.id,
+                  "tts_api_model": " kokoro-tts ", "tts_api_voice": " af_heart ", "tts_api_daily_chars": 9000})
+    a = _Store(tmp_path / "s.json").settings
+    assert (a.tts_muted, a.tts_engine, a.tts_voice, a.tts_read_all, a.tts_provider_id, a.tts_api_model, a.tts_api_voice, a.tts_api_daily_chars) == (
+        True, "api", "id-ID-ArdiNeural", True, cfg.id, "kokoro-tts", "af_heart", 9000)
+
+
+@_pytest.mark.parametrize("values", [{"tts_engine": "awan"}, {"tts_voice": "en-US-GuyNeural"}, {"tts_api_daily_chars": 499}, {"tts_api_daily_chars": 200001},
+                                      {"tts_api_daily_chars": True}, {"tts_api_daily_chars": "5000"}, {"tts_provider_id": "tidak-ada"}, {"tts_api_voice": "x" * 100}])
+def test_pengaturan_tts_tidak_valid(tmp_path, values):
+    store = _Store(tmp_path / "s.json")
+    with _pytest.raises(ValueError):
+        store.update(values)
+    s = store.settings
+    assert (s.tts_engine, s.tts_voice, s.tts_api_daily_chars, s.tts_provider_id, s.tts_api_voice) == ("edge", "id-ID-GadisNeural", 5000, None, "")
+
+
+def test_provider_tts_harus_kompatibel_openai(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    gem = _provider(store, kind="gemini", name="Gemini")
+    with _pytest.raises(ValueError, match="kompatibel OpenAI"):
+        store.update({"tts_provider_id": gem.id})
+
+
+def test_pengaturan_tts_rusak_di_file_jatuh_ke_bawaan(tmp_path):
+    import json
+
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"tts_engine": "awan", "tts_voice": "x", "tts_api_daily_chars": -1, "tts_provider_id": 5, "tts_api_model": 3}), encoding="utf-8")
+    s = _Store(path).settings
+    assert (s.tts_engine, s.tts_voice, s.tts_api_daily_chars, s.tts_provider_id, s.tts_api_model) == ("edge", "id-ID-GadisNeural", 5000, None, "")
+
+
+def test_pengaturan_voiceprint(tmp_path):
+    store = _Store(tmp_path / "s.json")
+    assert (store.settings.voiceprint_enabled, store.settings.voiceprint_strictness) == (False, "normal")
+    store.update({"voiceprint_enabled": True, "voiceprint_strictness": "ketat"})
+    again = _Store(tmp_path / "s.json").settings
+    assert (again.voiceprint_enabled, again.voiceprint_strictness) == (True, "ketat")
+    with _pytest.raises(ValueError):
+        store.update({"voiceprint_strictness": "super"})

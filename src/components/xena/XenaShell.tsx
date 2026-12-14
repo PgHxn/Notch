@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useXena, type XenaStatus } from "../../hooks/useXena";
 import IslandCore from "../Island/IslandCore";
 import type { IslandHost, XenaSlot } from "../Island/xenaSlot";
@@ -25,6 +26,19 @@ export default function XenaShell() {
   const [inputFocused, setInputFocused] = useState(false);
   const hostRef = useRef<IslandHost | null>(null);
   const sendRef = useRef<(payload: object) => void>(() => {});
+  const pttRegistered = useRef<string | null>(null);
+
+  // Tombol tahan-bicara global (Rust): dipasang sesuai pengaturan dari server; hasilnya dilaporkan balik.
+  const registerPtt = useCallback(async (combo: string) => {
+    if (pttRegistered.current === combo) return;
+    try {
+      await invoke("xena_set_ptt", { combo });
+      pttRegistered.current = combo;
+      sendRef.current({ type: "ptt_status", ok: true });
+    } catch (err) {
+      sendRef.current({ type: "ptt_status", ok: false, error: String(err) });
+    }
+  }, []);
 
   // Xena Core meminta notch menjalankan aksi (fitur native Windows-Island); hasilnya dikirim balik.
   const runAction = useCallback(async (msg: Record<string, unknown>) => {
@@ -44,10 +58,16 @@ export default function XenaShell() {
           void runAction(msg);
           return;
         }
+        if (msg.type === "voice") {
+          if (typeof msg.shortcut === "string") void registerPtt(msg.shortcut);
+          const tts = msg.tts as { muted?: unknown } | undefined;
+          if (tts) dispatch({ type: "muted", muted: tts.muted === true });
+          return;
+        }
         const action = actionFromServer(msg);
         if (action) dispatch(action);
       },
-      [runAction]
+      [runAction, registerPtt]
     ),
     "notch"
   );
@@ -60,6 +80,37 @@ export default function XenaShell() {
   const approval = ui.approval;
   const status: XenaStatus = approval ? "awaiting_approval" : ui.override ?? connStatus;
   const connected = connStatus !== "offline";
+
+  // Tersambung (atau tersambung ulang setelah server dimulai ulang): minta pengaturan suara untuk memasang tombol PTT.
+  useEffect(() => {
+    if (!connected) return;
+    pttRegistered.current = null;
+    send({ type: "voice_get" });
+  }, [connected, send]);
+
+  // Tombol PTT: ditahan = mulai merekam, dilepas = kirim.
+  useEffect(() => {
+    let off = false;
+    let unlisten: (() => void) | undefined;
+    listen<string>("xena-ptt", (e) => {
+      if (e.payload === "pressed") sendRef.current({ type: "ptt_start" });
+      else if (e.payload === "released") sendRef.current({ type: "ptt_stop" });
+    })
+      .then((fn) => {
+        if (off) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const toggleMute = useCallback(() => send({ type: "tts_mute", muted: !ui.muted }), [send, ui.muted]);
+
+  const holdStart = useCallback(() => sendRef.current({ type: "ptt_start" }), []);
+  const holdEnd = useCallback(() => sendRef.current({ type: "ptt_stop" }), []);
 
   // Pemberitahuan di Now Bar hilang sendiri.
   const noticeId = ui.notice?.id;
@@ -140,7 +191,14 @@ export default function XenaShell() {
     return {
       panelTab: "xena",
       renderOrb: ({ open, onToggle }) => (
-        <XenaOrbButton status={status} open={open} noBrain={noBrain} onToggle={onToggle} />
+        <XenaOrbButton
+          status={status}
+          open={open}
+          noBrain={noBrain}
+          onToggle={onToggle}
+          onHoldStart={holdStart}
+          onHoldEnd={holdEnd}
+        />
       ),
       renderPanel: () => (
         <XenaPanel
@@ -153,6 +211,8 @@ export default function XenaShell() {
           onFocusChange={setInputFocused}
           onOpenSettings={openSettings}
           onDismissSetup={dismissSetup}
+          muted={ui.muted}
+          onToggleMute={toggleMute}
         />
       ),
       hud,
@@ -162,7 +222,7 @@ export default function XenaShell() {
     };
   }, [
     status, noBrain, ui.brain, ui.messages, ui.transcript, ui.notice, approval, hudActive,
-    inputFocused, handleSend, handleDecision, openSettings, dismissSetup, bindHost,
+    inputFocused, handleSend, handleDecision, openSettings, dismissSetup, bindHost, holdStart, holdEnd, ui.muted, toggleMute,
   ]);
 
   return <IslandCore ext={slot} />;

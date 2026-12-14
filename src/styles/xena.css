@@ -640,6 +640,7 @@
 .xena-settings-root input[type="text"],
 .xena-settings-root input:not([type]),
 .xena-settings-root input[type="password"],
+.xena-settings-root input[type="number"],
 .xena-settings-root select {
   height: 32px;
   padding: 0 12px;

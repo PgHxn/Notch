@@ -19,6 +19,7 @@ from . import action_protocol, offline_commands, persona, ram_guard
 from .providers.base import ChatMessage, ErrorKind, ProviderError
 from .providers.ollama import OllamaClient, OllamaModel
 from .providers.registry import build_provider, presets_payload
+from .quick import QuickReplies
 from .redactor import redact_text
 from ..memory import extractor as memory_text
 from ..memory.manager import MemoryManager
@@ -54,7 +55,7 @@ class OllamaStatus:
 @dataclass
 class Reply:
     text: str
-    kind: str  # "llm" | "offline_cmd" | "memory" | "error" | "setup"
+    kind: str  # "llm" | "offline_cmd" | "memory" | "quick" | "error" | "setup"
     notices: list[str] = field(default_factory=list)
     actions: list[ActionOutcome] = field(default_factory=list)
     tainted: bool = False  # giliran ini membaca data dari luar: jangan dicatat ke memori
@@ -116,6 +117,7 @@ class BrainRouter:
         self.actions = actions  # None = Xena hanya mengobrol (belum bisa mengontrol PC)
         self.memory: MemoryManager | None = None  # None = memori tidak aktif
         self.history: list[ChatMessage] = []
+        self.quick: QuickReplies | None = None  # jawaban siap pakai untuk sapaan dan sejenisnya
         self._ollama_cache: OllamaStatus | None = None
         self._ollama_cache_at = 0.0
 
@@ -323,6 +325,11 @@ class BrainRouter:
             command = memory_text.parse_command(user_text)
             if command is not None:
                 return Reply(await self.memory.run_command(command), "memory")
+        if self.quick is not None:
+            answer = self.quick.answer(user_text)
+            if answer is not None:
+                self._remember(ChatMessage("user", user_text), answer)
+                return Reply(answer, "quick")
         messages, user_msg, plain_system = self._messages(user_text)
         ollama = await self.ollama_status()
         order = self._plan(ollama)

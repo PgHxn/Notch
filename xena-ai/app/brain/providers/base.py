@@ -48,6 +48,10 @@ class Provider(Protocol):
 def error_from_status(status: int, label: str, detail: str | None = None) -> ProviderError:
     if status in (401, 403):
         return ProviderError(ErrorKind.AUTH, f"Kunci API ditolak oleh {label}. Periksa kunci di pengaturan.", status)
+    if status == 402:
+        return ProviderError(
+            ErrorKind.RATE, f"Saldo {label} tidak cukup untuk model ini. Isi saldo di {label}, atau pilih model gratis di pengaturan.", status
+        )
     if status == 429:
         return ProviderError(ErrorKind.RATE, f"Batas penggunaan {label} tercapai. Coba lagi sebentar lagi.", status)
     if status == 404:

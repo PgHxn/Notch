@@ -14,6 +14,12 @@ from app.settings_store import SettingsStore
 
 
 @pytest.fixture(autouse=True)
+def _data_pengguna_sementara(tmp_path, monkeypatch):
+    """Tes tidak boleh menulis ke %APPDATA% asli (memori, proyek, pemakaian Groq, model). Semua ke folder sementara."""
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+
+
+@pytest.fixture(autouse=True)
 def _jaga_tes_menggantung():
     """Tes WebSocket menunggu frame tanpa batas waktu. Kalau ada yang menggantung (mis. regresi),
     hentikan proses dengan jejak tumpukan alih-alih menunggu selamanya."""

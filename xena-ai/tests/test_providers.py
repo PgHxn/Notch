@@ -123,6 +123,15 @@ def ollama(client):
     return OllamaClient(client, "http://127.0.0.1:11434")
 
 
+async def test_saldo_habis_402_dijelaskan_dan_tidak_mengulang(net, client):
+    net.add("POST", "chat/completions", (402, {"error": {"code": "insufficient_balance", "message": "insufficient balance: available Rp 3"}}))
+    p = OpenAICompatProvider(client=client, name="Kenari", base_url="https://kenari.id/v1", model="m", api_key="k")
+    with pytest.raises(ProviderError) as e:
+        await p.chat(MSGS)
+    assert e.value.kind is ErrorKind.RATE and "Saldo Kenari tidak cukup" in e.value.message and "Rp 3" not in e.value.message
+    assert len(net.calls_to("chat/completions")) == 1
+
+
 async def test_ollama_models_dan_loaded(net, client):
     net.add("GET", "/api/tags", {"models": [{"name": "qwen2.5:3b", "size": 1900000000}]})
     net.add("GET", "/api/ps", {"models": [{"name": "qwen2.5:3b"}]})

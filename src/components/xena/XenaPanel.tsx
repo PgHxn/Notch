@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, SendHorizontal, Settings } from "lucide-react";
+import { Mic, SendHorizontal, Settings, Volume2, VolumeX } from "lucide-react";
 import type { XenaStatus } from "../../hooks/useXena";
 import XenaApprovalCard from "./XenaApprovalCard";
 import type { ApprovalDecision, BrainStatus, XenaApproval, XenaMessage } from "./xenaState";
@@ -14,6 +14,8 @@ interface Props {
   onFocusChange: (focused: boolean) => void;
   onOpenSettings: () => void;
   onDismissSetup: () => void;
+  muted: boolean;
+  onToggleMute: () => void;
 }
 
 const STATUS_TEXT: Record<XenaStatus, string> = {
@@ -35,6 +37,8 @@ export default function XenaPanel({
   onFocusChange,
   onOpenSettings,
   onDismissSetup,
+  muted,
+  onToggleMute,
 }: Props) {
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -64,6 +68,16 @@ export default function XenaPanel({
         <span className={`xena-brain-pill mode-${offline ? "none" : brain.mode}`} title={brain.label}>
           {offline ? "Server Xena belum jalan" : brain.label}
         </span>
+        <button
+          type="button"
+          className="xena-gear"
+          onClick={onToggleMute}
+          title={muted ? "Suara dibisukan: balasan hanya teks. Klik untuk menyalakan." : "Suara menyala. Klik untuk membisukan (balasan hanya teks)."}
+          aria-label={muted ? "Nyalakan suara Xena" : "Bisukan suara Xena"}
+          aria-pressed={muted}
+        >
+          {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+        </button>
         <button type="button" className="xena-gear" onClick={onOpenSettings} title="Pengaturan Xena" aria-label="Pengaturan Xena">
           <Settings size={13} />
         </button>

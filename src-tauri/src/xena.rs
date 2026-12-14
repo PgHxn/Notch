@@ -52,3 +52,69 @@ pub fn close_xena_settings(app: tauri::AppHandle) -> Result<(), String> {
     }
     Ok(())
 }
+
+// ── Push-to-Talk: tombol global tahan-bicara ────────────────
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::Emitter;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+/// Kombinasi PTT yang sedang terpasang dan apakah sedang ditahan.
+#[derive(Default)]
+pub struct PttState {
+    current: Mutex<Option<Shortcut>>,
+    held: Arc<AtomicBool>,
+}
+
+fn install(app: &tauri::AppHandle, held: Arc<AtomicBool>, shortcut: Shortcut) -> Result<(), tauri_plugin_global_shortcut::Error> {
+    let handle = app.clone();
+    app.global_shortcut().on_shortcut(shortcut, move |_app, _sc, event| match event.state {
+        // Windows mengulang event saat tombol ditahan: hanya yang pertama dihitung.
+        ShortcutState::Pressed => {
+            if !held.swap(true, Ordering::SeqCst) {
+                let _ = handle.emit("xena-ptt", "pressed");
+            }
+        }
+        ShortcutState::Released => {
+            if held.swap(false, Ordering::SeqCst) {
+                let _ = handle.emit("xena-ptt", "released");
+            }
+        }
+    })
+}
+
+/// Pasang (atau ganti) kombinasi tombol PTT, mis. "Ctrl+Alt+Space". Mengirim event `xena-ptt`
+/// ("pressed" saat mulai ditahan, "released" saat dilepas) ke frontend, yang meneruskannya ke Xena Core.
+/// Bila kombinasi baru gagal dipasang, kombinasi lama dipulihkan.
+#[tauri::command]
+pub fn xena_set_ptt(app: tauri::AppHandle, state: tauri::State<'_, PttState>, combo: String) -> Result<(), String> {
+    let shortcut: Shortcut = combo
+        .trim()
+        .parse()
+        .map_err(|_| format!("Kombinasi tombol \"{}\" tidak dikenali.", combo.trim()))?;
+    if shortcut.mods.is_empty() {
+        return Err("Tambahkan minimal satu tombol Ctrl, Alt, Shift, atau Win.".into());
+    }
+
+    let mut current = state.current.lock().map_err(|e| e.to_string())?;
+    let old = current.take();
+    if let Some(old) = old {
+        let _ = app.global_shortcut().unregister(old);
+    }
+    state.held.store(false, Ordering::SeqCst);
+
+    match install(&app, state.held.clone(), shortcut) {
+        Ok(()) => {
+            *current = Some(shortcut);
+            Ok(())
+        }
+        Err(_) => {
+            if let Some(old) = old {
+                if install(&app, state.held.clone(), old).is_ok() {
+                    *current = Some(old);
+                }
+            }
+            Err("Kombinasi itu tidak bisa dipakai (mungkin sudah dipakai aplikasi lain). Coba yang lain.".to_string())
+        }
+    }
+}

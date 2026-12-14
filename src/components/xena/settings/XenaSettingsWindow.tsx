@@ -4,23 +4,31 @@ import MemoryTab from "./MemoryTab";
 import PermissionsTab from "./PermissionsTab";
 import ProjectsTab from "./ProjectsTab";
 import ProvidersTab from "./ProvidersTab";
+import VoiceTab from "./VoiceTab";
 import {
   parseMemory,
   parsePermissions,
   parseProjects,
   parseSettings,
   parseTestResult,
+  parseVoice,
+  parseVoiceModels,
+  parseTtsVoices,
   type MemoryPayload,
   type PermissionsPayload,
   type ProjectsPayload,
   type SettingsPayload,
   type TestResult,
+  type VoiceModels,
+  type TtsVoices,
+  type VoicePayload,
 } from "./types";
 
-type TabId = "brain" | "projects" | "memory" | "permissions";
+type TabId = "brain" | "voice" | "projects" | "memory" | "permissions";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "brain", label: "Otak AI" },
+  { id: "voice", label: "Suara" },
   { id: "projects", label: "Proyek" },
   { id: "memory", label: "Memori" },
   { id: "permissions", label: "Izin" },
@@ -33,6 +41,9 @@ export default function XenaSettingsWindow() {
   const [permissions, setPermissions] = useState<PermissionsPayload | null>(null);
   const [projects, setProjects] = useState<ProjectsPayload | null>(null);
   const [memory, setMemory] = useState<MemoryPayload | null>(null);
+  const [voice, setVoice] = useState<VoicePayload | null>(null);
+  const [voiceModels, setVoiceModels] = useState<VoiceModels | null>(null);
+  const [ttsVoices, setTtsVoices] = useState<TtsVoices | null>(null);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [savedTick, setSavedTick] = useState(0);
   const [error, setError] = useState<{ context: string; message: string } | null>(null);
@@ -58,6 +69,20 @@ export default function XenaSettingsWindow() {
         const parsed = parseProjects(msg);
         if (parsed) {
           setProjects(parsed);
+          setError(null);
+        }
+        break;
+      }
+      case "tts_voices":
+        setTtsVoices(parseTtsVoices(msg));
+        break;
+      case "voice_models":
+        setVoiceModels(parseVoiceModels(msg));
+        break;
+      case "voice": {
+        const parsed = parseVoice(msg);
+        if (parsed) {
+          setVoice(parsed);
           setError(null);
         }
         break;
@@ -97,6 +122,7 @@ export default function XenaSettingsWindow() {
     send({ type: "permissions_get" });
     send({ type: "projects_get" });
     send({ type: "memory_get" });
+    send({ type: "voice_get" });
   }, [connected, send]);
 
   useEffect(() => {
@@ -151,6 +177,7 @@ export default function XenaSettingsWindow() {
             </div>
           ))}
         {tab === "projects" && <ProjectsTab projects={projects} send={send} connected={connected} error={error} />}
+        {tab === "voice" && <VoiceTab voice={voice} models={voiceModels} ttsVoices={ttsVoices} send={send} connected={connected} error={error} />}
         {tab === "memory" && <MemoryTab memory={memory} send={send} connected={connected} error={error} />}
         {tab === "permissions" && <PermissionsTab permissions={permissions} send={send} connected={connected} />}
       </main>

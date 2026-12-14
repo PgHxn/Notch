@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -17,6 +18,27 @@ from .brain.providers.registry import KINDS
 OLLAMA_ID = "ollama"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_OLLAMA_MODEL = "qwen2.5:3b"
+DEFAULT_PTT = "Ctrl+Alt+Space"
+STT_MODELS = ("tiny", "base", "small")
+STT_ENGINES = ("local", "api")
+_VENDOR_FIELDS = ("tts_eleven_voice", "tts_eleven_model", "tts_cartesia_voice", "tts_cartesia_model")
+TTS_ENGINES = ("edge", "api", "elevenlabs", "cartesia", "offline")
+EDGE_VOICES = ("id-ID-GadisNeural", "id-ID-ArdiNeural")
+VOICEPRINT_STRICTNESS = ("longgar", "normal", "ketat")
+_PTT_KEY = re.compile(r"^[A-Za-z0-9]{1,12}$")
+_PTT_MODS = {"ctrl", "control", "alt", "option", "shift", "super", "win", "meta", "cmd"}
+
+
+def clean_ptt(value: object) -> str:
+    """Kombinasi seperti "Ctrl+Alt+Space": minimal satu modifier dan tepat satu tombol utama."""
+    if not isinstance(value, str):
+        raise ValueError("Kombinasi tombol tidak valid.")
+    parts = [p.strip() for p in value.split("+") if p.strip()]
+    mods = [p for p in parts if p.lower() in _PTT_MODS]
+    keys = [p for p in parts if p.lower() not in _PTT_MODS]
+    if not mods or len(keys) != 1 or not all(_PTT_KEY.match(p) for p in parts) or len(parts) > 4:
+        raise ValueError("Pakai minimal satu tombol Ctrl/Alt/Shift/Win ditambah satu tombol lain, mis. Ctrl+Alt+Space.")
+    return "+".join(parts)
 MAX_PROVIDERS = 12
 
 
@@ -40,6 +62,27 @@ class Settings:
     ollama_model: str = DEFAULT_OLLAMA_MODEL
     onboarding_dismissed: bool = False
     no_memory_to_cloud: bool = False  # True = ingatan hanya dipakai bersama Ollama lokal
+    ptt_shortcut: str = DEFAULT_PTT  # tombol tahan-bicara global
+    mic_device: str | None = None  # None = mikrofon bawaan Windows
+    stt_model: str = "base"  # tiny | base | small (mesin lokal)
+    stt_engine: str = "local"  # local = privat di laptop; api = akurat, audio dikirim ke provider pilihan
+    stt_provider_id: str | None = None  # provider (kompatibel OpenAI) untuk STT API, mis. Kenari atau Groq
+    stt_api_model: str = ""  # kosong = model lazim untuk provider yang dikenal
+    api_daily_minutes: int = 30  # batas menit audio per hari yang boleh dikirim ke provider
+    tts_muted: bool = False  # True = balasan hanya teks
+    tts_engine: str = "edge"  # edge (online, bawaan) | api (provider pilihan) | offline (suara Windows)
+    tts_voice: str = "id-ID-GadisNeural"
+    tts_read_all: bool = False  # True = jawaban panjang dibacakan lengkap, bukan diringkas
+    tts_provider_id: str | None = None
+    tts_api_model: str = ""
+    tts_api_voice: str = ""
+    tts_api_daily_chars: int = 5000  # batas karakter per hari yang boleh dikirim ke provider untuk suara
+    tts_eleven_voice: str = ""  # ID suara; kunci API ada di Credential Manager
+    tts_eleven_model: str = ""  # kosong = bawaan
+    tts_cartesia_voice: str = ""
+    tts_cartesia_model: str = ""
+    voiceprint_enabled: bool = False  # True = tombol bicara hanya menerima suara yang terdaftar
+    voiceprint_strictness: str = "normal"  # longgar | normal | ketat
 
 
 def _clean_text(value: object, field_name: str, *, max_len: int, required: bool = True) -> str:
@@ -97,6 +140,29 @@ def provider_from_input(data: object, existing_ids: set[str]) -> ProviderConfig:
     )
 
 
+def _load_chars(value: object, default: int) -> int:
+    ok = isinstance(value, int) and not isinstance(value, bool) and 500 <= value <= 200000
+    return value if ok else default  # type: ignore[return-value]
+
+
+def _load_engine(value: object, default: str) -> str:
+    if value == "groq":  # nilai lama sebelum pilihannya jadi "api"
+        return "api"
+    return value if value in STT_ENGINES else default  # type: ignore[return-value]
+
+
+def _load_minutes(value: object, default: int) -> int:
+    ok = isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 600
+    return value if ok else default  # type: ignore[return-value]
+
+
+def _load_ptt(value: object) -> str:
+    try:
+        return clean_ptt(value)
+    except ValueError:
+        return DEFAULT_PTT
+
+
 class SettingsStore:
     def __init__(self, path: Path | None = None) -> None:
         self._path = path or (config.data_dir() / "settings.json")
@@ -135,6 +201,26 @@ class SettingsStore:
             ollama_model=raw.get("ollama_model") if isinstance(raw.get("ollama_model"), str) else defaults.ollama_model,
             onboarding_dismissed=bool(raw.get("onboarding_dismissed", False)),
             no_memory_to_cloud=bool(raw.get("no_memory_to_cloud", False)),
+            ptt_shortcut=_load_ptt(raw.get("ptt_shortcut")),
+            mic_device=raw.get("mic_device") if isinstance(raw.get("mic_device"), str) else None,
+            stt_model=raw.get("stt_model") if raw.get("stt_model") in STT_MODELS else defaults.stt_model,
+            stt_engine=_load_engine(raw.get("stt_engine"), defaults.stt_engine),
+            stt_provider_id=raw.get("stt_provider_id") if isinstance(raw.get("stt_provider_id"), str) else None,
+            stt_api_model=raw.get("stt_api_model") if isinstance(raw.get("stt_api_model"), str) else "",
+            api_daily_minutes=_load_minutes(raw.get("api_daily_minutes", raw.get("groq_daily_minutes")), defaults.api_daily_minutes),
+            tts_muted=bool(raw.get("tts_muted", False)),
+            tts_engine=raw.get("tts_engine") if raw.get("tts_engine") in TTS_ENGINES else defaults.tts_engine,
+            tts_voice=raw.get("tts_voice") if raw.get("tts_voice") in EDGE_VOICES else defaults.tts_voice,
+            tts_read_all=bool(raw.get("tts_read_all", False)),
+            tts_provider_id=raw.get("tts_provider_id") if isinstance(raw.get("tts_provider_id"), str) else None,
+            tts_api_model=raw.get("tts_api_model") if isinstance(raw.get("tts_api_model"), str) else "",
+            tts_api_voice=raw.get("tts_api_voice") if isinstance(raw.get("tts_api_voice"), str) else "",
+            tts_api_daily_chars=_load_chars(raw.get("tts_api_daily_chars"), defaults.tts_api_daily_chars),
+            **{name: raw[name] for name in _VENDOR_FIELDS if isinstance(raw.get(name), str)},
+            voiceprint_enabled=bool(raw.get("voiceprint_enabled", False)),
+            voiceprint_strictness=raw.get("voiceprint_strictness")
+            if raw.get("voiceprint_strictness") in VOICEPRINT_STRICTNESS
+            else defaults.voiceprint_strictness,
         )
 
     def save(self) -> None:
@@ -187,4 +273,72 @@ class SettingsStore:
             s.onboarding_dismissed = bool(data["onboarding_dismissed"])
         if "no_memory_to_cloud" in data:
             s.no_memory_to_cloud = bool(data["no_memory_to_cloud"])
+        if "ptt_shortcut" in data:
+            s.ptt_shortcut = clean_ptt(data["ptt_shortcut"])
+        if "mic_device" in data:
+            device = data["mic_device"]
+            s.mic_device = None if device in (None, "") else _clean_text(device, "Mikrofon", max_len=120)
+        if "stt_model" in data:
+            if data["stt_model"] not in STT_MODELS:
+                raise ValueError("Model suara tidak dikenal.")
+            s.stt_model = data["stt_model"]
+        if "stt_engine" in data:
+            if data["stt_engine"] not in STT_ENGINES:
+                raise ValueError("Mesin pengenal suara tidak dikenal.")
+            s.stt_engine = data["stt_engine"]
+        if "stt_provider_id" in data:
+            pid = data["stt_provider_id"]
+            if pid in (None, ""):
+                s.stt_provider_id = None
+            else:
+                cfg = self.get_provider(pid) if isinstance(pid, str) else None
+                if cfg is None or cfg.kind != "openai_compat":
+                    raise ValueError("Provider itu tidak bisa dipakai untuk pengenal suara (harus yang kompatibel OpenAI).")
+                s.stt_provider_id = pid
+        if "stt_api_model" in data:
+            s.stt_api_model = _clean_text(data["stt_api_model"], "Model suara", max_len=120, required=False)
+        if "voiceprint_enabled" in data:
+            s.voiceprint_enabled = bool(data["voiceprint_enabled"])
+        if "voiceprint_strictness" in data:
+            if data["voiceprint_strictness"] not in VOICEPRINT_STRICTNESS:
+                raise ValueError("Tingkat ketat voiceprint tidak dikenal.")
+            s.voiceprint_strictness = data["voiceprint_strictness"]
+        if "tts_muted" in data:
+            s.tts_muted = bool(data["tts_muted"])
+        if "tts_read_all" in data:
+            s.tts_read_all = bool(data["tts_read_all"])
+        if "tts_engine" in data:
+            if data["tts_engine"] not in TTS_ENGINES:
+                raise ValueError("Mesin suara balasan tidak dikenal.")
+            s.tts_engine = data["tts_engine"]
+        if "tts_voice" in data:
+            if data["tts_voice"] not in EDGE_VOICES:
+                raise ValueError("Suara itu tidak tersedia.")
+            s.tts_voice = data["tts_voice"]
+        if "tts_provider_id" in data:
+            pid = data["tts_provider_id"]
+            if pid in (None, ""):
+                s.tts_provider_id = None
+            else:
+                cfg = self.get_provider(pid) if isinstance(pid, str) else None
+                if cfg is None or cfg.kind != "openai_compat":
+                    raise ValueError("Provider itu tidak bisa dipakai untuk suara (harus yang kompatibel OpenAI).")
+                s.tts_provider_id = pid
+        if "tts_api_model" in data:
+            s.tts_api_model = _clean_text(data["tts_api_model"], "Model suara", max_len=120, required=False)
+        if "tts_api_voice" in data:
+            s.tts_api_voice = _clean_text(data["tts_api_voice"], "Nama suara", max_len=60, required=False)
+        for name in _VENDOR_FIELDS:
+            if name in data:
+                setattr(s, name, _clean_text(data[name], "Suara atau model", max_len=80, required=False))
+        if "tts_api_daily_chars" in data:
+            chars = data["tts_api_daily_chars"]
+            if isinstance(chars, bool) or not isinstance(chars, int) or not 500 <= chars <= 200000:
+                raise ValueError("Batas harian suara API harus 500 sampai 200000 karakter.")
+            s.tts_api_daily_chars = chars
+        if "api_daily_minutes" in data:
+            minutes = data["api_daily_minutes"]
+            if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 600:
+                raise ValueError("Batas harian harus 1 sampai 600 menit.")
+            s.api_daily_minutes = minutes
         self.save()

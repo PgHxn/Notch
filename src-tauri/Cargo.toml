@@ -17,7 +17,7 @@ strip = true         # strip simbol debug
 # Build Full (Xena). Default mati: build Lite tidak memuat kode Xena.
 # Aktifkan lewat `tauri build -f xena`. Gate kode sidecar dengan #[cfg(feature = "xena")].
 [features]
-xena = []
+xena = ["dep:tauri-plugin-global-shortcut"]
 
 [lib]
 name = "windows_island_lib"
@@ -29,6 +29,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-store = "2"
+# Push-to-Talk Xena (hanya build Full; tidak dikompilasi di Lite)
+tauri-plugin-global-shortcut = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"

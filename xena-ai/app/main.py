@@ -6,6 +6,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import socket
 from contextlib import asynccontextmanager
@@ -23,10 +24,25 @@ from .actions.permissions import PermissionEngine, PermissionStore
 from .actions.projects import ProjectError, ProjectStore
 from .actions.runner import ActionRunner
 from .actions.workspace import Workspace
+from .brain.quick import QuickReplies, fixed_phrases
 from .brain.router import BrainRouter, Reply
-from .hub import ROLE_NOTCH, Client, Hub, normalize_role
+from .hub import ROLE_NOTCH, ROLE_SETTINGS, Client, Hub, normalize_role
 from .memory.manager import MemoryManager
 from .memory.store import MemoryError_, MemoryStore
+from .voice.api_stt import ApiTranscriber
+from .voice.cache import PhraseCache
+from .voice.offline import OfflineVoice
+from .voice.player import Player
+from .voice.speaker_id import MAX_SAMPLES, MIN_SAMPLES, SpeakerError, SpeakerModel, Verdict, Voiceprint, VoiceprintStore
+from .voice.spoken import READ_ALL_NOW, STOP_SPEAKING, SUMMARY_MODE, chunk_for_speech, parse_speech_command, to_speech
+from .voice.synth import Speaker, Synth
+from .voice.tts_vendors import VENDORS, vendor_key_id, vendor_synthesize, vendor_voices
+from .voice.tts import EDGE_PITCH, EDGE_RATE, EDGE_VOICES, TtsError, api_synthesize, decode_audio_bytes, default_tts_model, edge_synthesize, resolve_tts_target
+from .voice.engine import SpeechEngine, UsageStore, default_stt_model, resolve_api_target
+from .voice.flow import VoiceFlow
+from .voice.recorder import Recorder, RecorderError, list_input_devices, to_whisper_audio
+from .voice.stt import MODELS as STT_MODELS
+from .voice.stt import Transcriber
 from .secrets_store import KeyringSecretStore, SecretStore, SecretStoreError, provider_key_id
 from .settings_store import SettingsStore, clean_api_key, provider_from_input
 
@@ -54,6 +70,11 @@ class Services:
     permissions: PermissionStore
     projects: ProjectStore | None = None  # None = kontrol proyek dan file tidak aktif
     memory_store: MemoryStore | None = None  # None = memori tidak aktif
+    voice: VoiceFlow | None = None  # None = suara tidak aktif (dibuat saat server nyata berjalan)
+    speaker: Speaker | None = None
+    voiceprint: Voiceprint | None = None
+    use_voice: bool = False
+    quick_replies: bool = False  # jawaban siap pakai + audio tersimpan
 
     @classmethod
     def build(cls) -> "Services":
@@ -63,6 +84,8 @@ class Services:
         return cls(
             settings, secrets_store, BrainRouter(settings, secrets_store, http), http, PermissionStore(), ProjectStore(),
             MemoryStore(),
+            use_voice=True,
+            quick_replies=True,
         )
 
 
@@ -72,6 +95,7 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
     tasks: set[asyncio.Task] = set()
     holder: dict[str, Services] = {}
     engines: dict[str, PermissionEngine] = {}
+    ptt_error: dict[str, str | None] = {}  # galat pemasangan tombol PTT dari notch
 
     async def set_waiting(waiting: bool) -> None:
         await set_state("awaiting_approval" if waiting else "thinking")
@@ -84,13 +108,236 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
             return {"type": "memory", "items": [], "labels": {}, "max_items": 0, "no_cloud": False}
         return s.memory_store.payload(no_cloud=s.settings.settings.no_memory_to_cloud)
 
+    async def voice_payload(s: Services) -> dict:
+        st = s.settings.settings
+        flow = s.voice
+        stt = flow.transcriber if flow else None
+        api = stt.api_status if stt is not None else {
+            "ready": False, "provider": None, "problem": None, "used_seconds": 0, "limit_seconds": 0, "cooldown": False,
+        }
+        stt_cfg = s.settings.get_provider(st.stt_provider_id) if st.stt_provider_id else None
+        api_providers = [{"id": p.id, "name": p.name} for p in st.providers if p.kind == "openai_compat"]
+        devices = await asyncio.to_thread(list_input_devices)
+        return {
+            "type": "voice",
+            "shortcut": st.ptt_shortcut,
+            "mic": st.mic_device,
+            "stt_model": st.stt_model,
+            "stt_models": list(STT_MODELS),
+            "engine": st.stt_engine,
+            "api_provider": st.stt_provider_id,
+            "api_providers": api_providers,
+            "api_model": st.stt_api_model,
+            "api_default_model": default_stt_model(stt_cfg.base_url) if stt_cfg else "",
+            "api_daily_minutes": st.api_daily_minutes,
+            "api": api,
+            "devices": devices,
+            "enabled": flow is not None,
+            "stt": {
+                "state": stt.state if stt else "idle",
+                "downloaded": stt.downloaded if stt else False,
+                "error": stt.error if stt else None,
+            },
+            "ptt_error": ptt_error.get("text"),
+            "tts": tts_payload(s),
+            "voiceprint": voiceprint_payload(s),
+        }
+
+    enroll = {"recording": False, "message": None}  # pendaftaran voiceprint dari jendela Pengaturan
+
+    def voiceprint_payload(s: Services) -> dict:
+        vp, st = s.voiceprint, s.settings.settings
+        if vp is None:
+            return {"available": False}
+        return {
+            "available": True,
+            "model": {"state": vp.model.state, "downloaded": vp.model.downloaded, "error": vp.model.error},
+            "enrolled": vp.store.exists,
+            "enabled": st.voiceprint_enabled,
+            "strictness": st.voiceprint_strictness,
+            "threshold": vp.threshold,
+            "pending": len(vp.pending),
+            "min_samples": MIN_SAMPLES,
+            "max_samples": MAX_SAMPLES,
+            "recording": enroll["recording"],
+            "last_score": vp.last_score,
+            "last_ok": vp.last_ok,
+            "message": enroll["message"],
+        }
+
+    def make_voiceprint(s: Services) -> Voiceprint:
+        async def on_status() -> None:
+            await hub.broadcast(await voice_payload(s))
+
+        return Voiceprint(
+            SpeakerModel(s.http, on_status=on_status),
+            VoiceprintStore(),
+            get_strictness=lambda: s.settings.settings.voiceprint_strictness,
+        )
+
+    def vendor_choice(s: Services, vendor: str) -> tuple[str, str]:
+        """(model, id suara) untuk ElevenLabs/Cartesia."""
+        st = s.settings.settings
+        model, voice = (st.tts_eleven_model, st.tts_eleven_voice) if vendor == "elevenlabs" else (st.tts_cartesia_model, st.tts_cartesia_voice)
+        return model or VENDORS[vendor].models[0], voice
+
+    def vendor_key(s: Services, vendor: str) -> str | None:
+        try:
+            return s.secrets.get(vendor_key_id(vendor))
+        except SecretStoreError:
+            return None
+
+    def vendor_problem(s: Services, vendor: str) -> str | None:
+        if not vendor_key(s, vendor):
+            return f"Kunci API {VENDORS[vendor].label} belum disimpan."
+        if not vendor_choice(s, vendor)[1]:
+            return f"Suara {VENDORS[vendor].label} belum dipilih."
+        return None
+
+    def vendors_payload(s: Services) -> dict:
+        synth = s.speaker.synth if s.speaker else None
+        result = {}
+        for name, info in VENDORS.items():
+            model, voice = vendor_choice(s, name)
+            result[name] = {
+                "label": info.label, "models": list(info.models), "model": model, "voice": voice,
+                "has_key": bool(vendor_key(s, name)), "problem": vendor_problem(s, name),
+                "cooldown": bool(synth and synth.cooling(name)),
+            }
+        return result
+
+    def make_phrase_cache(s: Services) -> PhraseCache:
+        def identity(engine: str) -> str:
+            st = s.settings.settings
+            if engine in VENDORS:
+                return "|".join(vendor_choice(s, engine))
+            if engine == "api":
+                return "|".join((st.tts_provider_id or "", st.tts_api_model, st.tts_api_voice))
+            return "|".join((st.tts_voice, EDGE_RATE, EDGE_PITCH))
+
+        chunks = [chunk for phrase in fixed_phrases() for chunk in chunk_for_speech(phrase)]
+        return PhraseCache(config.data_dir() / "voice_cache", chunks, identity=identity)
+
+    prewarm: dict[str, asyncio.Task] = {}
+
+    def prewarm_voice() -> None:
+        s = holder.get("s")
+        if s is None or not s.quick_replies or s.speaker is None or s.settings.settings.tts_muted:
+            return
+        if "task" in prewarm:
+            prewarm["task"].cancel()  # suara bisa baru saja diganti
+        task = prewarm["task"] = asyncio.create_task(s.speaker.synth.prewarm(fixed_phrases()))
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
+    def tts_payload(s: Services) -> dict:
+        st = s.settings.settings
+        spk = s.speaker
+        cfg = s.settings.get_provider(st.tts_provider_id) if st.tts_provider_id else None
+        offline = spk.synth.offline if spk else None
+        return {
+            "muted": st.tts_muted,
+            "engine": st.tts_engine,
+            "voice": st.tts_voice,
+            "voices": list(EDGE_VOICES),
+            "read_all": st.tts_read_all,
+            "provider": st.tts_provider_id,
+            "model": st.tts_api_model,
+            "default_model": default_tts_model(cfg.base_url) if cfg else "",
+            "api_voice": st.tts_api_voice,
+            "daily_chars": st.tts_api_daily_chars,
+            "vendors": vendors_payload(s),
+            "used_chars": spk.synth.used_chars if spk else 0,
+            "api": spk.synth.api_status if spk else {"ready": False, "problem": None, "used_chars": 0, "limit_chars": 0, "cooldown": False},
+            "offline": {"checked": bool(offline and offline._checked), "voice": offline._voice if offline else None},
+        }
+
+    def tts_problem(s: Services) -> str | None:
+        try:
+            resolve_tts_target(s.settings, s.secrets)
+        except TtsError as exc:
+            return exc.message
+        return None
+
+    def make_local_stt(s: Services, name: str) -> Transcriber:
+        async def on_status() -> None:
+            await hub.broadcast(await voice_payload(s))
+            if s.voice is not None and s.voice.transcriber.state == "downloading":
+                await hub.broadcast({"type": "transcript", "text": "Mengunduh model suara (sekali saja, ±150 MB)…"})
+
+        return Transcriber(name, on_status=on_status)
+
+    def make_engine(s: Services, name: str, notify) -> SpeechEngine:
+        return SpeechEngine(
+            make_local_stt(s, name),
+            ApiTranscriber(s.http, lambda: resolve_api_target(s.settings, s.secrets)),
+            get_engine=lambda: s.settings.settings.stt_engine,
+            usage=UsageStore(config.data_dir() / "voice_usage.json"),
+            get_limit_seconds=lambda: s.settings.settings.api_daily_minutes * 60,
+            notify=notify,
+        )
+
     def wire(s: Services) -> Services:
-        """Pasang penjalan aksi (izin + notch) dan memori ke otak AI."""
+        """Pasang penjalan aksi (izin + notch), memori, dan suara ke otak AI."""
+        if s.use_voice and s.voice is None:
+            async def notify(text: str) -> None:
+                await hub.broadcast({"type": "notice", "text": text})
+
+            s.voiceprint = make_voiceprint(s)
+
+            async def verify(audio):
+                if not s.settings.settings.voiceprint_enabled:
+                    return Verdict(True, None)
+                verdict = await s.voiceprint.verify(audio)
+                await hub.broadcast(await voice_payload(s))  # skor terakhir tampil di tab Suara
+                return verdict
+
+            s.voice = VoiceFlow(
+                Recorder(device_name=lambda: s.settings.settings.mic_device),
+                make_engine(s, s.settings.settings.stt_model, notify),
+                get_state=lambda: app.state.xena_state,
+                set_state=lambda state: set_state(state),
+                broadcast=hub.broadcast,
+                submit=lambda text: submit_chat(text, "voice"),
+                notify=notify,
+                stop_speech=lambda: stop_speaking(),
+                verify=verify,
+            )
+            async def api_tts(text: str) -> bytes:
+                return await api_synthesize(s.http, resolve_tts_target(s.settings, s.secrets), text)
+
+            async def vendor_tts(vendor: str, text: str) -> bytes:
+                model, voice = vendor_choice(s, vendor)
+                return await vendor_synthesize(s.http, vendor, vendor_key(s, vendor) or "", model, voice, text)
+
+            s.speaker = Speaker(
+                Synth(
+                    get_engine=lambda: s.settings.settings.tts_engine,
+                    get_voice=lambda: s.settings.settings.tts_voice,
+                    edge=lambda text, voice: edge_synthesize(text, voice),
+                    api=api_tts,
+                    vendor=vendor_tts,
+                    vendor_problem=lambda name: vendor_problem(s, name),
+                    api_problem=lambda: tts_problem(s),
+                    decode=decode_audio_bytes,
+                    player=Player(),
+                    offline=OfflineVoice(),
+                    usage=UsageStore(config.data_dir() / "tts_usage.json"),
+                    get_limit_chars=lambda: s.settings.settings.tts_api_daily_chars,
+                    notify=notify,
+                    cache=make_phrase_cache(s) if s.quick_replies else None,
+                ),
+                get_state=lambda: app.state.xena_state,
+                set_state=lambda state: set_state(state),
+                broadcast=hub.broadcast,
+            )
         if s.memory_store is not None and s.router.memory is None:
             async def memory_changed() -> None:
                 await hub.broadcast(memory_payload(s))
 
             s.router.memory = MemoryManager(s.memory_store, s.router.ask_for_memory, memory_changed)
+        if s.quick_replies and s.router.quick is None:
+            s.router.quick = QuickReplies()
         engines["e"] = PermissionEngine(s.permissions, broker)
         if s.router.actions is None:
             async def projects_changed() -> None:
@@ -133,8 +380,56 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         await hub.broadcast(status.payload())
 
     # ── Chat ────────────────────────────────────────────────
-    async def run_chat(text: str) -> None:
+    async def stop_speaking() -> bool:
+        spk = holder["s"].speaker if "s" in holder else None
+        return await spk.stop() if spk is not None else False
+
+    speech_state = {"read_all_asks": 0}  # berapa kali pengguna minta "bacakan semua" (belajar kebiasaan)
+
+    async def reply_text(text: str) -> None:
+        await hub.broadcast({"type": "message", "role": "assistant", "text": text})
+
+    async def handle_speech_command(text: str) -> bool:
+        """Perintah tentang cara membaca ("bacakan semua", "ringkas saja", "stop"). True = sudah ditangani."""
+        cmd = parse_speech_command(text)
+        if cmd is None:
+            return False
+        s = svc()
+        if cmd == STOP_SPEAKING:
+            return True  # bacaan sudah dihentikan di awal giliran ini
+        st = s.settings.settings
+        if cmd == SUMMARY_MODE:
+            speech_state["read_all_asks"] = 0
+            s.settings.update({"tts_read_all": False})
+            await hub.broadcast(await voice_payload(s))
+            await reply_text("Siap, mulai sekarang jawaban panjang kubacakan ringkasnya saja.")
+            return True
+        last = next((m for m in reversed(s.router.history) if m.role == "assistant"), None)
+        if last is None:
+            await reply_text("Belum ada jawaban yang bisa kubacakan.")
+        elif st.tts_muted or s.speaker is None:
+            await reply_text("Suaraku sedang dibisukan. Nyalakan lagi lewat tombol speaker di panel.")
+        else:
+            speech_state["read_all_asks"] += 1
+            if speech_state["read_all_asks"] >= 3 and not st.tts_read_all:
+                s.settings.update({"tts_read_all": True})
+                if s.memory_store is not None:
+                    try:
+                        await asyncio.to_thread(s.memory_store.add, "style", "Pengguna lebih suka jawaban panjang dibacakan lengkap.")
+                    except MemoryError_:
+                        pass
+                await hub.broadcast(await voice_payload(s))
+                await reply_text('Baik, mulai sekarang jawaban kubacakan lengkap. Bilang "ringkas saja" kalau mau kembali.')
+            else:
+                await reply_text("Baik, kubacakan lengkap.")
+            s.speaker.speak(to_speech(last.content, read_all=True))
+        return True
+
+    async def run_chat(text: str, via: str = "text") -> None:
         async with chat_lock:
+            await stop_speaking()  # pesan baru memotong bacaan yang masih berjalan
+            if await handle_speech_command(text):
+                return
             await set_state("thinking")
             always_before: set[str] = set()
             try:
@@ -157,15 +452,22 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
                 if task is not None:
                     tasks.add(task)
                     task.add_done_callback(tasks.discard)
+            s = holder["s"]
+            if via == "voice" and s.speaker is not None and not s.settings.settings.tts_muted:
+                # Masuk lewat suara, dijawab lewat suara; yang panjang diringkas, lengkapnya di panel.
+                s.speaker.speak(to_speech(reply.text, read_all=s.settings.settings.tts_read_all))
+
+    def submit_chat(text: str, via: str = "text") -> None:
+        task = asyncio.create_task(run_chat(text.strip()[:MAX_USER_CHARS], via))
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
 
     async def on_user_message(client: Client, msg: dict) -> None:
         text = msg.get("text")
         if not isinstance(text, str) or not text.strip():
             await client.send({"type": "error", "message": "Pesan kosong."})
             return
-        task = asyncio.create_task(run_chat(text.strip()[:MAX_USER_CHARS]))
-        tasks.add(task)
-        task.add_done_callback(tasks.discard)
+        submit_chat(text)
 
     # ── Pengaturan ──────────────────────────────────────────
     async def send_settings(client: Client, **extra) -> None:
@@ -346,7 +648,256 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         if s.memory_store is not None:
             await asyncio.to_thread(s.memory_store.mark_all_seen)
 
+    # ── Suara: Push-to-Talk dan Pengaturan Suara ────────────
+    # Hanya notch yang menekan tombol PTT; jendela lain tidak boleh mulai merekam.
+    async def on_ptt_start(client: Client, msg: dict) -> None:
+        flow = svc().voice
+        if client.role == ROLE_NOTCH and flow is not None:
+            await flow.ptt_start()
+
+    async def on_ptt_stop(client: Client, msg: dict) -> None:
+        flow = svc().voice
+        if client.role == ROLE_NOTCH and flow is not None:
+            task = asyncio.create_task(flow.ptt_stop())  # pengenalan suara tidak menahan koneksi
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+
+    async def on_ptt_status(client: Client, msg: dict) -> None:
+        if client.role != ROLE_NOTCH:
+            return
+        error = msg.get("error")
+        ptt_error["text"] = None if msg.get("ok") is True else (error[:200] if isinstance(error, str) else "Tombol tidak bisa dipasang.")
+        await hub.broadcast(await voice_payload(svc()))
+
+    async def on_voice_get(client: Client, msg: dict) -> None:
+        s = svc()
+        await client.send(await voice_payload(s))
+        offline = s.speaker.synth.offline if s.speaker else None
+        if offline is not None and not offline._checked:
+            async def detect() -> None:  # cek suara offline di latar belakang (PowerShell, bisa beberapa detik)
+                await offline.voice()
+                await hub.broadcast(await voice_payload(s))
+
+            task = asyncio.create_task(detect())
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+
+    # ── Voiceprint: pendaftaran dan pengelolaan (hanya dari jendela Pengaturan) ──
+    async def voiceprint_changed(s: Services, message: str | None = None) -> None:
+        enroll["message"] = message
+        await hub.broadcast(await voice_payload(s))
+
+    async def on_voiceprint(client: Client, msg: dict) -> None:
+        s = svc()
+        flow, vp = s.voice, s.voiceprint
+        if client.role != ROLE_SETTINGS or flow is None or vp is None:
+            return
+        action = msg.get("action")
+        if action == "prepare":
+            async def prepare() -> None:
+                try:
+                    await vp.model.ensure_ready()
+                except SpeakerError:
+                    pass  # status galat sudah disiarkan lewat payload
+
+            task = asyncio.create_task(prepare())
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        elif action == "record_start":
+            if flow.recorder.recording or app.state.xena_state != "idle":
+                await voiceprint_changed(s, "Xena sedang sibuk. Coba lagi sebentar.")
+                return
+            await stop_speaking()
+            try:
+                flow.recorder.start()
+            except RecorderError as exc:
+                await voiceprint_changed(s, str(exc))
+                return
+            enroll["recording"] = True
+            await set_state("listening")  # tombol bicara tidak bisa memotong rekaman ini
+            await voiceprint_changed(s)
+        elif action in ("record_stop", "record_cancel"):
+            if not enroll["recording"]:
+                return
+            enroll["recording"] = False
+            rec = await asyncio.to_thread(flow.recorder.stop)
+            await set_state("idle")
+            if action == "record_cancel":
+                await voiceprint_changed(s, "Rekaman dibatalkan.")
+                return
+            if rec.silent:
+                await voiceprint_changed(s, "Tidak ada suara terekam. Periksa mikrofon.")
+                return
+            await voiceprint_changed(s, "Memproses sampel…")
+
+            async def process() -> None:
+                try:
+                    message = await vp.add_sample(await asyncio.to_thread(to_whisper_audio, rec))
+                except SpeakerError as exc:
+                    message = str(exc)
+                except Exception:  # noqa: BLE001
+                    log.exception("Sampel voiceprint gagal diproses")
+                    message = "Sampel gagal diproses. Coba lagi."
+                await voiceprint_changed(s, message)
+
+            task = asyncio.create_task(process())
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        elif action == "save":
+            try:
+                vp.save()
+            except SpeakerError as exc:
+                await voiceprint_changed(s, str(exc))
+                return
+            s.settings.update({"voiceprint_enabled": True})
+            await voiceprint_changed(s, "Voiceprint tersimpan. Mulai sekarang tombol bicara hanya menerima suaramu.")
+        elif action == "reset":
+            vp.reset()
+            await voiceprint_changed(s, "Sampel dibuang.")
+        elif action == "delete":
+            vp.delete()
+            s.settings.update({"voiceprint_enabled": False})
+            await voiceprint_changed(s, "Voiceprint dihapus permanen.")
+
+    async def on_tts_mute(client: Client, msg: dict) -> None:
+        s = svc()
+        muted = msg.get("muted") is True
+        s.settings.update({"tts_muted": muted})
+        if muted:
+            await stop_speaking()
+        else:
+            prewarm_voice()
+        await hub.broadcast(await voice_payload(s))
+
+    # Kunci dan daftar suara ElevenLabs/Cartesia: hanya dari jendela Pengaturan.
+    async def on_tts_key(client: Client, msg: dict) -> None:
+        s = svc()
+        vendor = msg.get("vendor")
+        if client.role != ROLE_SETTINGS or vendor not in VENDORS:
+            return
+        try:
+            if msg.get("clear") is True:
+                s.secrets.delete(vendor_key_id(vendor))
+            else:
+                s.secrets.set(vendor_key_id(vendor), clean_api_key(msg.get("api_key")))
+        except (ValueError, SecretStoreError) as exc:
+            await client.send({"type": "error", "context": "tts_key", "message": str(exc)})
+            return
+        if s.speaker is not None:
+            s.speaker.synth.reset_cooldown(vendor)  # kunci baru: boleh dicoba lagi sekarang
+        await hub.broadcast(await voice_payload(s))
+
+    async def on_tts_voices(client: Client, msg: dict) -> None:
+        s = svc()
+        vendor = msg.get("vendor")
+        if client.role != ROLE_SETTINGS or vendor not in VENDORS:
+            return
+        result: dict = {"type": "tts_voices", "vendor": vendor, "voices": [], "message": None}
+        key = vendor_key(s, vendor)
+        if not key:
+            result["message"] = "Simpan kunci API dulu."
+        else:
+            try:
+                result["voices"] = await vendor_voices(s.http, vendor, key)
+                if not result["voices"]:
+                    result["message"] = "Tidak ada suara yang dikembalikan."
+            except TtsError as exc:
+                result["message"] = exc.message
+        await client.send(result)
+
+    async def on_tts_test(client: Client, msg: dict) -> None:
+        s = svc()
+        if s.speaker is None:
+            return
+        if s.speaker.speak("Halo, aku Xena. Beginilah suaraku sekarang.") is None:
+            await client.send({"type": "notice", "text": "Xena sedang sibuk. Coba lagi sebentar."})
+
+    async def on_voice_update(client: Client, msg: dict) -> None:
+        s = svc()
+        values = msg.get("values")
+        if not isinstance(values, dict):
+            return
+        wanted = {
+            k: v
+            for k, v in values.items()
+            if k in (
+                "ptt_shortcut", "mic_device", "stt_model", "stt_engine", "stt_provider_id", "stt_api_model", "api_daily_minutes",
+                "tts_muted", "tts_engine", "tts_voice", "tts_read_all", "tts_provider_id", "tts_api_model", "tts_api_voice", "tts_api_daily_chars",
+                "tts_eleven_voice", "tts_eleven_model", "tts_cartesia_voice", "tts_cartesia_model",
+                "voiceprint_enabled", "voiceprint_strictness",
+            )
+        }
+        before = s.settings.settings.stt_model
+        try:
+            s.settings.update(wanted)
+        except ValueError as exc:
+            await client.send({"type": "error", "context": "voice_update", "message": str(exc)})
+            return
+        if "ptt_shortcut" in wanted:
+            ptt_error.clear()  # notch akan melaporkan hasil pemasangan yang baru
+        if s.voice is not None and s.settings.settings.stt_model != before and not s.voice.recorder.recording:
+            s.voice.transcriber.local = make_local_stt(s, s.settings.settings.stt_model)
+        if {"tts_voice", "tts_engine", "tts_muted"} & wanted.keys():
+            prewarm_voice()
+        await hub.broadcast(await voice_payload(s))
+
+    _STT_MODEL_HINT = re.compile(r"(?i)whisper|stt|transcri|speech|asr|audio|voice")
+    _TTS_MODEL_HINT = re.compile(r"(?i)tts|speech|voice|kokoro|audio|playai")
+
+    async def on_voice_api_models(client: Client, msg: dict) -> None:
+        """Daftar model dari provider terpilih, disaring ke yang tampak seperti model suara."""
+        s = svc()
+        pid = msg.get("provider_id")
+        cfg = s.settings.get_provider(pid) if isinstance(pid, str) else None
+        kind = "tts" if msg.get("kind") == "tts" else "stt"
+        hint = _TTS_MODEL_HINT if kind == "tts" else _STT_MODEL_HINT
+        result: dict = {"type": "voice_models", "kind": kind, "provider_id": pid, "models": [], "filtered": False, "message": None}
+        if cfg is None or cfg.kind != "openai_compat":
+            result["message"] = "Pilih provider dulu."
+        else:
+            try:
+                key = s.secrets.get(provider_key_id(cfg.id))
+            except SecretStoreError:
+                key = None
+            test = await s.router.test_provider(cfg, key)
+            if not test.ok:
+                result["message"] = test.message
+            else:
+                hits = [m for m in test.models if hint.search(m)]
+                result["models"] = hits or test.models
+                result["filtered"] = bool(hits)
+                if not test.models:
+                    result["message"] = "Provider tidak mengirim daftar model. Isi nama model dari dokumentasinya."
+        await client.send(result)
+
+    async def on_voice_prepare(client: Client, msg: dict) -> None:
+        flow = svc().voice
+        if flow is None:
+            return
+
+        async def prepare() -> None:
+            try:
+                await flow.transcriber.ensure_ready()
+            except Exception:  # noqa: BLE001 - status galat sudah disiarkan lewat voice_payload
+                pass
+
+        task = asyncio.create_task(prepare())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
     handlers = {
+        "ptt_start": on_ptt_start,
+        "ptt_stop": on_ptt_stop,
+        "ptt_status": on_ptt_status,
+        "voice_get": on_voice_get,
+        "tts_mute": on_tts_mute,
+        "voiceprint": on_voiceprint,
+        "tts_test": on_tts_test,
+        "tts_key": on_tts_key,
+        "tts_voices": on_tts_voices,
+        "voice_update": on_voice_update,
+        "voice_prepare": on_voice_prepare,
+        "voice_api_models": on_voice_api_models,
         "memory_get": on_memory_get,
         "memory_update": on_memory_update,
         "memory_delete": on_memory_delete,
@@ -407,6 +958,8 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
         try:
             await client.send({"type": "ready", "state": app.state.xena_state, "version": __version__})
             await client.send((await svc().router.status()).payload())
+            if client.role == ROLE_NOTCH:
+                prewarm_voice()  # audio sapaan disiapkan sebelum dibutuhkan
             while True:
                 try:
                     msg = json.loads(await ws.receive_text())
@@ -435,6 +988,12 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
                 # Tanpa notch, izin dan aksi yang menunggu tidak akan pernah terjawab.
                 broker.cancel_all()
                 bridge.fail_all()
+                if "s" in holder and holder["s"].voice is not None:
+                    await holder["s"].voice.cancel()  # rekaman yang sedang berjalan dibuang
+            if client.role == ROLE_SETTINGS and enroll["recording"] and "s" in holder and holder["s"].voice is not None:
+                enroll["recording"] = False  # jendela ditutup saat merekam sampel
+                await asyncio.to_thread(holder["s"].voice.recorder.abort)
+                await set_state("idle")
 
     return app
 
