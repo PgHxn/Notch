@@ -104,6 +104,8 @@ pub fn run() {
             #[cfg(feature = "xena")]
             xena::close_xena_settings,
             #[cfg(feature = "xena")]
+            xena::xena_exclude_from_capture,
+            #[cfg(feature = "xena")]
             xena::xena_set_ptt,
         ])
         .run(tauri::generate_context!())

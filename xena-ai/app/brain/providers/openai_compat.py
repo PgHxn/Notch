@@ -1,6 +1,8 @@
 """Provider kompatibel OpenAI (OpenAI, Groq, OpenRouter, DeepSeek, OpenCode Zen, server lokal)."""
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 from .base import ChatMessage, ErrorKind, ProviderError, request_json
@@ -8,6 +10,13 @@ from .base import ChatMessage, ErrorKind, ProviderError, request_json
 CHAT_TIMEOUT = 60.0
 LIST_TIMEOUT = 20.0
 MAX_MODELS = 500
+
+
+def _content(message: ChatMessage) -> str | list:
+    if message.image is None:
+        return message.content
+    url = "data:image/jpeg;base64," + base64.b64encode(message.image).decode("ascii")
+    return [{"type": "text", "text": message.content}, {"type": "image_url", "image_url": {"url": url}}]
 
 
 class OpenAICompatProvider:
@@ -35,7 +44,7 @@ class OpenAICompatProvider:
     async def chat(self, messages: list[ChatMessage]) -> str:
         body = {
             "model": self._model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": [{"role": m.role, "content": _content(m)} for m in messages],
         }
         data = await request_json(
             self._client,

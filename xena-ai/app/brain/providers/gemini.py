@@ -1,6 +1,8 @@
 """Provider Google Gemini (API generateContent)."""
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 from .base import ChatMessage, ErrorKind, ProviderError, request_json
@@ -12,6 +14,13 @@ LIST_TIMEOUT = 20.0
 
 def _strip_models_prefix(name: str) -> str:
     return name[len("models/"):] if name.startswith("models/") else name
+
+
+def _parts(message: ChatMessage) -> list[dict]:
+    parts: list[dict] = [{"text": message.content}]
+    if message.image is not None:
+        parts.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(message.image).decode("ascii")}})
+    return parts
 
 
 class GeminiProvider:
@@ -40,7 +49,7 @@ class GeminiProvider:
     async def chat(self, messages: list[ChatMessage]) -> str:
         system = "\n\n".join(m.content for m in messages if m.role == "system")
         contents = [
-            {"role": "user" if m.role == "user" else "model", "parts": [{"text": m.content}]}
+            {"role": "user" if m.role == "user" else "model", "parts": _parts(m)}
             for m in messages
             if m.role != "system"
         ]

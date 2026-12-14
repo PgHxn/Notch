@@ -43,6 +43,20 @@ pub async fn open_xena_settings(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Sembunyikan jendela pemanggil dari tangkapan layar (yang terfoto adalah isi di belakangnya).
+/// Hanya sebentar saat Xena mengambil cuplikan; dipulihkan sendiri kalau perintah pemulihannya tidak datang.
+#[tauri::command]
+pub fn xena_exclude_from_capture(window: tauri::WebviewWindow, excluded: bool) -> Result<(), String> {
+    window.set_content_protected(excluded).map_err(|e| e.to_string())?;
+    if excluded {
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let _ = window.set_content_protected(false);
+        });
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn close_xena_settings(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;

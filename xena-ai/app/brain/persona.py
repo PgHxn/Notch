@@ -13,6 +13,14 @@ NO_ACTIONS = (
 )
 
 
+# Layar hanya diambil oleh server saat pengguna memintanya; model perlu tahu agar tidak menyangkal atau mengaku sudah melihat.
+SCREEN_HINT = (
+    "Kamu bisa melihat layar pengguna, tetapi hanya saat ia memintanya dengan kalimat seperti \"lihat layarku\" atau "
+    "\"baca error di layar ini\". Pesan ini tidak disertai gambar layar, jadi jangan mengaku melihatnya. Kalau ia ingin "
+    "kamu melihat layarnya, minta ia bilang \"lihat layarku\"."
+)
+
+
 def _format_now(now: datetime) -> str:
     return f"{_DAYS[now.weekday()]}, {now:%d-%m-%Y %H:%M}"
 
@@ -28,7 +36,7 @@ def _memory_section(lines: list[str] | None) -> str:
     )
 
 
-def system_prompt(now: datetime | None = None, abilities: str | None = None, memory: list[str] | None = None) -> str:
+def system_prompt(now: datetime | None = None, abilities: str | None = None, memory: list[str] | None = None, screen_hint: bool = False) -> str:
     """`abilities` = penjelasan aksi yang tersedia (lihat action_protocol.prompt_section);
     `memory` = baris ingatan tentang pengguna yang relevan."""
     now = now or datetime.now()
@@ -45,6 +53,7 @@ def system_prompt(now: datetime | None = None, abilities: str | None = None, mem
         "\n"
         "Kejujuran: jika tidak tahu atau tidak yakin, katakan terus terang. Jangan mengarang fakta.\n"
         f"{abilities or NO_ACTIONS}\n"
+        f"{SCREEN_HINT + chr(10) if screen_hint else ''}"
         "Privasi: jangan pernah meminta password, PIN, atau kunci API pengguna.\n"
         f"{_memory_section(memory)}"
         f"Waktu sekarang: {_format_now(now)}."

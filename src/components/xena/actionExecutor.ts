@@ -81,6 +81,14 @@ type Handler = (args: Record<string, unknown>, deps: ExecDeps) => Promise<Record
 
 const HANDLERS = new Map<string, Handler>([
   [
+    // Dipakai server di sekitar cuplikan layar. Bukan aksi yang bisa diminta model AI.
+    "screen.exclude",
+    async (args, { invoke }) => {
+      await invoke("xena_exclude_from_capture", { excluded: bool(args.on, "on") });
+      return {};
+    },
+  ],
+  [
     "controls.get",
     async (_args, { invoke }) => {
       const [vol, brightness, nightLight, dnd] = await Promise.all([

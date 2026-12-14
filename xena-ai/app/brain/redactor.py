@@ -123,5 +123,24 @@ def redact_text(text: str) -> RedactResult:
     return RedactResult(text, count)
 
 
+_OCR_DIGITS = str.maketrans("OoIl|", "00111")
+
+
+def sensitive_spans(text: str) -> list[tuple[int, int]]:
+    """Posisi data sensitif tanpa mengubah teks. Dipakai untuk menghitamkan cuplikan layar.
+    Juga memeriksa salinan dengan huruf yang sering salah dibaca OCR sebagai angka (O, I, l)."""
+    looks_numeric = lambda m: m.group(0).translate(_OCR_DIGITS) if sum(c.isdigit() for c in m.group(0)) >= 2 else m.group(0)
+    spans: list[tuple[int, int]] = []
+    for candidate in {text, _TOKEN.sub(looks_numeric, text)}:  # panjangnya sama, jadi posisi tetap cocok
+        for pattern in _SECRET_PATTERNS:
+            spans += [m.span() for m in pattern.finditer(candidate)]
+        for match in _DIGIT_RUN.finditer(candidate):
+            digits = re.sub(r"\D", "", match.group(0))
+            if len(digits) == 16 or (13 <= len(digits) <= 19 and _luhn_ok(digits)):
+                spans.append(match.span())
+        spans += _keyword_spans(candidate)
+    return sorted(set(spans))
+
+
 def redact(text: str) -> str:
     return redact_text(text).text

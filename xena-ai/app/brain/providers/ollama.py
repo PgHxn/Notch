@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import base64
+
 import httpx
 
 from .base import ChatMessage, ErrorKind, ProviderError, request_json
@@ -52,7 +54,11 @@ class OllamaClient:
     async def chat(self, messages: list[ChatMessage], model: str) -> str:
         body = {
             "model": model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": [
+                {"role": m.role, "content": m.content}
+                | ({} if m.image is None else {"images": [base64.b64encode(m.image).decode("ascii")]})
+                for m in messages
+            ],
             "stream": False,
             "keep_alive": KEEP_ALIVE,
         }

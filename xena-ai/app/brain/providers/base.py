@@ -14,6 +14,7 @@ Role = Literal["system", "user", "assistant"]
 class ChatMessage:
     role: Role
     content: str
+    image: bytes | None = None  # JPEG; hanya untuk satu giliran, tidak disimpan di riwayat
 
 
 class ErrorKind(str, Enum):

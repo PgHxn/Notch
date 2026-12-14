@@ -1,5 +1,6 @@
 """Voiceprint lewat server: pendaftaran dari Pengaturan, penyaringan tombol bicara, dan hapus permanen."""
 import asyncio
+import time
 
 import numpy as np
 import pytest
@@ -227,8 +228,12 @@ def test_jendela_ditutup_saat_merekam_membuang_rekaman(api):
     ws.__exit__(None, None, None)
     ws2, c2 = open_role(api, "settings")
     try:
-        c2.send_json({"type": "voice_get"})
-        v = receive_until(c2, "voice", limit=40)["voiceprint"]
+        for _ in range(100):  # pemutusan koneksi lama diproses di loop lain: tunggu sampai selesai
+            c2.send_json({"type": "voice_get"})
+            v = receive_until(c2, "voice", limit=40)["voiceprint"]
+            if recorder.aborted and not v["recording"]:
+                break
+            time.sleep(0.02)
         assert recorder.aborted and v["recording"] is False and v["pending"] == 0
     finally:
         ws2.__exit__(None, None, None)

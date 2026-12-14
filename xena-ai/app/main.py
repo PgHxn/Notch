@@ -29,6 +29,8 @@ from .brain.router import BrainRouter, Reply
 from .hub import ROLE_NOTCH, ROLE_SETTINGS, Client, Hub, normalize_role
 from .memory.manager import MemoryManager
 from .memory.store import MemoryError_, MemoryStore
+from .vision.command import wants_screen
+from .vision.screen import ScreenReader, VisionError
 from .voice.api_stt import ApiTranscriber
 from .voice.cache import PhraseCache
 from .voice.offline import OfflineVoice
@@ -59,6 +61,7 @@ ALLOWED_ORIGINS = {
 AUTH_TIMEOUT = 3.0
 CLOSE_UNAUTHORIZED = 4401
 MAX_USER_CHARS = 4000
+NOTCH_SETTLE_SECONDS = 0.15
 
 
 @dataclass
@@ -73,6 +76,7 @@ class Services:
     voice: VoiceFlow | None = None  # None = suara tidak aktif (dibuat saat server nyata berjalan)
     speaker: Speaker | None = None
     voiceprint: Voiceprint | None = None
+    screen: ScreenReader | None = None  # None = Xena tidak bisa melihat layar
     use_voice: bool = False
     quick_replies: bool = False  # jawaban siap pakai + audio tersimpan
 
@@ -86,6 +90,7 @@ class Services:
             MemoryStore(),
             use_voice=True,
             quick_replies=True,
+            screen=ScreenReader(),
         )
 
 
@@ -338,6 +343,7 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
             s.router.memory = MemoryManager(s.memory_store, s.router.ask_for_memory, memory_changed)
         if s.quick_replies and s.router.quick is None:
             s.router.quick = QuickReplies()
+        s.router.can_see = s.screen is not None
         engines["e"] = PermissionEngine(s.permissions, broker)
         if s.router.actions is None:
             async def projects_changed() -> None:
@@ -425,6 +431,32 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
             s.speaker.speak(to_speech(last.content, read_all=True))
         return True
 
+    @asynccontextmanager
+    async def notch_see_through():
+        """Selama cuplikan diambil, notch tidak ikut terfoto. Gagal = lanjut saja (notch ikut terlihat)."""
+        hidden = hub.has_notch() and (await bridge.call("screen.exclude", {"on": True})).ok
+        try:
+            if hidden:
+                await asyncio.sleep(NOTCH_SETTLE_SECONDS)  # beri Windows waktu menggambar ulang
+            yield
+        finally:
+            if hidden:
+                await bridge.call("screen.exclude", {"on": False})
+
+    async def look_at_screen(text: str) -> Reply:
+        """Satu cuplikan, hanya atas perintah eksplisit; gambarnya dibuang begitu jawaban diterima."""
+        s = svc()
+        if not await s.router.can_answer():
+            return Reply("Belum ada otak AI yang siap, jadi layarmu tidak kuambil.", "setup")
+        await hub.broadcast({"type": "notice", "text": "Mengambil 1 cuplikan layar..."})
+        try:
+            shot = await s.screen.capture(notch_see_through)
+        except VisionError as exc:
+            return Reply(str(exc), "error")
+        if shot.hidden_lines:
+            await hub.broadcast({"type": "notice", "text": f"{shot.hidden_lines} baris berisi data rahasia kuhitamkan sebelum dikirim."})
+        return await s.router.vision_reply(text, shot.jpeg)
+
     async def run_chat(text: str, via: str = "text") -> None:
         async with chat_lock:
             await stop_speaking()  # pesan baru memotong bacaan yang masih berjalan
@@ -434,7 +466,10 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
             always_before: set[str] = set()
             try:
                 always_before = svc().permissions.ids()
-                reply = await svc().router.reply(text)
+                if svc().screen is not None and wants_screen(text):
+                    reply = await look_at_screen(text)
+                else:
+                    reply = await svc().router.reply(text)
             except Exception:  # noqa: BLE001
                 log.exception("Chat gagal")
                 reply = Reply("Maaf, terjadi kesalahan saat memproses pesanmu.", "error")
@@ -992,7 +1027,7 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
                     await holder["s"].voice.cancel()  # rekaman yang sedang berjalan dibuang
             if client.role == ROLE_SETTINGS and enroll["recording"] and "s" in holder and holder["s"].voice is not None:
                 enroll["recording"] = False  # jendela ditutup saat merekam sampel
-                await asyncio.to_thread(holder["s"].voice.recorder.abort)
+                holder["s"].voice.recorder.abort()  # langsung: mikrofon tetap mati walau tugas koneksi ini dibatalkan
                 await set_state("idle")
 
     return app
