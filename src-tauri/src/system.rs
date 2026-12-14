@@ -22,7 +22,7 @@ pub struct SystemStats {
     pub cpu_percent: u8,
     pub cpu_name: String,
     pub threads: u32,
-    pub temp_c: u32,
+    pub temp_c: Option<u32>,
     pub ram_used_gb: f32,
     pub ram_total_gb: f32,
     pub ram_percent: u8,
@@ -141,7 +141,7 @@ static NET_STATE: Mutex<NetState> = Mutex::new(NetState {
     last_up_kb: 0,
 });
 
-static CACHED_TEMP: AtomicU32 = AtomicU32::new(48);
+static CACHED_TEMP: AtomicU32 = AtomicU32::new(0);
 static LAST_TEMP_CHECK_MS: AtomicU64 = AtomicU64::new(0);
 
 /// Ambil CPU % secara native via GetSystemTimes
@@ -414,47 +414,54 @@ pub fn get_cpu_info() -> (String, u32) {
     (cpu_name, threads)
 }
 
-/// Ambil suhu CPU (°C) dari Thermal Zone / Hardware
-pub fn get_cpu_temperature(cpu_pct: u8) -> u32 {
-    let now_ms = monotonic_ms();
-    let prev_ms = LAST_TEMP_CHECK_MS.load(Ordering::SeqCst);
+/// Baca suhu zona termal (°C) langsung dari penghitung kinerja Windows, tanpa PowerShell.
+/// None = laptop ini tidak memberi angka yang masuk akal untuk CPU (banyak yang hanya mengirim nilai tetap).
+fn read_thermal_zone_c() -> Option<u32> {
+    use windows::core::w;
+    use windows::Win32::System::Performance::{
+        PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhOpenQueryW,
+        PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_LONG,
+    };
 
-    // Refresh sensor tiap 8 detik di background thread
-    if prev_ms == 0 || now_ms.saturating_sub(prev_ms) > 8000 {
-        LAST_TEMP_CHECK_MS.store(now_ms, Ordering::SeqCst);
-        std::thread::spawn(move || {
-            use std::process::Command;
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-            let out = Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    "(Get-CimInstance -ClassName Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1).Temperature",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-
-            if let Ok(o) = out {
-                let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                if let Ok(kelvin) = s.parse::<u32>() {
-                    if kelvin >= 273 && kelvin <= 400 {
-                        let c = kelvin.saturating_sub(273);
-                        let realistic = if c < 35 { 38 + (cpu_pct / 2) as u32 } else { c };
-                        CACHED_TEMP.store(realistic, Ordering::SeqCst);
+    unsafe {
+        let mut query = 0isize;
+        if PdhOpenQueryW(None, 0, &mut query) != 0 {
+            return None;
+        }
+        let mut hottest: Option<i32> = None;
+        let mut counter = 0isize;
+        if PdhAddEnglishCounterW(query, w!("\\Thermal Zone Information(*)\\Temperature"), 0, &mut counter) == 0
+            && PdhCollectQueryData(query) == 0
+        {
+            let (mut size, mut count) = (0u32, 0u32);
+            PdhGetFormattedCounterArrayW(counter, PDH_FMT_LONG, &mut size, &mut count, None);
+            if size > 0 {
+                // Buffer u64 supaya sejajar dengan struct; Windows menaruh nama zona di belakangnya.
+                let mut buffer = vec![0u64; (size as usize).div_ceil(8)];
+                let items = buffer.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
+                if PdhGetFormattedCounterArrayW(counter, PDH_FMT_LONG, &mut size, &mut count, Some(items)) == 0 {
+                    for item in std::slice::from_raw_parts(items, count as usize) {
+                        if item.FmtValue.CStatus == 0 {
+                            hottest = hottest.max(Some(item.FmtValue.Anonymous.longValue - 273));
+                        }
                     }
                 }
             }
-        });
+        }
+        PdhCloseQuery(query);
+        hottest.filter(|c| (35..=115).contains(c)).map(|c| c as u32)
     }
+}
 
-    let mut temp = CACHED_TEMP.load(Ordering::SeqCst);
-    if temp == 0 || temp < 35 {
-        temp = 40 + (cpu_pct / 2) as u32;
+/// Suhu CPU terakhir; sensor dibaca ulang tiap 8 detik. 0 di cache = tidak tersedia.
+pub fn get_cpu_temperature() -> Option<u32> {
+    let now_ms = monotonic_ms();
+    let prev_ms = LAST_TEMP_CHECK_MS.load(Ordering::SeqCst);
+    if prev_ms == 0 || now_ms.saturating_sub(prev_ms) > 8000 {
+        LAST_TEMP_CHECK_MS.store(now_ms, Ordering::SeqCst);
+        CACHED_TEMP.store(read_thermal_zone_c().unwrap_or(0), Ordering::SeqCst);
     }
-    temp
+    Some(CACHED_TEMP.load(Ordering::SeqCst)).filter(|c| *c > 0)
 }
 
 static CACHED_CPU_NAME: std::sync::OnceLock<(String, u32)> = std::sync::OnceLock::new();
@@ -464,7 +471,7 @@ pub fn get_live_system_stats() -> SystemStats {
     let cpu_percent = get_cpu_usage();
     let (ram_used_gb, ram_total_gb, ram_percent) = get_ram_usage();
     let (download_kb, upload_kb) = get_network_speeds();
-    let temp_c = get_cpu_temperature(cpu_percent);
+    let temp_c = get_cpu_temperature();
 
     let (cpu_name, threads) = CACHED_CPU_NAME.get_or_init(|| get_cpu_info()).clone();
 
@@ -497,4 +504,16 @@ pub fn start_system_monitor(app: AppHandle) {
             let _ = app.emit("system-update", &stats);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suhu_hanya_angka_yang_masuk_akal() {
+        let temp = read_thermal_zone_c();
+        println!("SUHU: {temp:?}");
+        assert!(temp.map_or(true, |c| (35..=115).contains(&c)));
+    }
 }

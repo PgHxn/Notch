@@ -496,3 +496,32 @@ def test_powershell_keluaran_dipotong(tmp_path):
 def test_powershell_tidak_menunggu_input(tmp_path):
     out = ps("$x = Read-Host 'nama'; Write-Output \"[$x]\"", tmp_path, timeout=10)
     assert out.timed_out is False  # stdin ditutup: tidak menggantung menunggu pengguna
+
+
+async def test_nama_pendek_windows_tidak_membuka_file_rahasia(tmp_path):
+    """ENV~1.PRO adalah nama lain dari .env.production (drive C: bawaan Windows)."""
+    import ctypes
+
+    rig = Rig(tmp_path)
+    secret = rig.root / ".env.production"
+    secret.write_text("DB_PASSWORD=palsu")
+    buf = ctypes.create_unicode_buffer(600)
+    ctypes.windll.kernel32.GetShortPathNameW(str(secret), buf, 600)
+    short = Path(buf.value).name
+    if short.lower() == secret.name:
+        pytest.skip("drive ini tidak membuat nama pendek")
+    with pytest.raises(ActionError, match="rahasia"):
+        await rig.ws.prepare(CATALOG["fs.read"], {"project": "Widget", "path": short})
+
+
+@pytest.mark.parametrize(
+    ("action", "args"),
+    [
+        ("fs.write", {"path": "README.md", "content": "KEY=[disembunyikan]"}),
+        ("fs.edit", {"path": "README.md", "find": "halo", "replace": "[disembunyikan]"}),
+    ],
+)
+async def test_tanda_penyaring_tidak_boleh_ditulis_ke_file(tmp_path, action, args):
+    rig = Rig(tmp_path)
+    with pytest.raises(ActionError, match="nilai asli"):
+        await rig.ws.prepare(CATALOG[action], {"project": "Widget", **args})

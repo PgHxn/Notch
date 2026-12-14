@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath, PureWindowsPath
 from urllib.parse import urlparse
 
+from ..brain.redactor import PLACEHOLDER
 from .catalog import APP_LABELS, ActionError, ActionSpec, clip
 from .projects import ProjectError, ProjectStore
 from .safety import RISKY_EXTENSIONS, SKIP_DIRS, assess_command, bad_windows_name, is_sensitive
@@ -184,6 +185,12 @@ def _split_newlines(raw: bytes) -> tuple[str, bool]:
     return decoded.replace("\r\n", "\n"), crlf
 
 
+def _refuse_placeholder(text: str) -> None:
+    """Model hanya melihat versi tersaring; menuliskannya kembali akan merusak nilai asli di file."""
+    if PLACEHOLDER in text:
+        raise ActionError(f"Isi barunya memuat tanda {PLACEHOLDER}, jadi nilai asli di file bisa hilang. Ubah bagian itu sendiri.")
+
+
 def _human_size(n: int) -> str:
     return f"{n} byte" if n < 1024 else f"{n / 1024:.1f} KB"
 
@@ -245,7 +252,8 @@ class Workspace:
         target = (root / rel_path).resolve(strict=False)
         if target != root and root not in target.parents:
             raise ActionError("Alamat itu mengarah ke luar folder proyek, jadi ditolak.")
-        return target, rel_path
+        # Pakai nama aslinya: nama pendek Windows (ENV~1) atau symlink bisa menyamarkan file rahasia.
+        return target, PurePath(target.relative_to(root))
 
     @staticmethod
     def _relname(root: Path, target: Path) -> str:
@@ -331,6 +339,7 @@ class Workspace:
         if target.is_dir():
             raise ActionError("Alamat itu adalah folder, bukan file.")
         content = a.get("content", "")
+        _refuse_placeholder(content)
         existed = target.exists()
         crlf = False
         if existed and target.is_file() and target.stat().st_size <= MAX_EDIT_BYTES:
@@ -365,6 +374,7 @@ class Workspace:
         except (UnicodeDecodeError, OSError):
             raise ActionError("File itu bukan teks UTF-8, jadi tidak bisa diubah.") from None
         find, replace = a["find"], a.get("replace", "")
+        _refuse_placeholder(replace)
         count = text.count(find)
         if count == 0:
             raise ActionError("Teks yang akan diganti tidak ditemukan di file itu.")

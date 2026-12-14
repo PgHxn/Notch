@@ -328,7 +328,9 @@ class BrainRouter:
             return ActionOutcome(call, "failed", "Aksi gagal dijalankan karena kesalahan internal.")
 
     def _remember(self, user_msg: ChatMessage, answer: str) -> None:
-        self.history.extend([user_msg, ChatMessage("assistant", answer)])
+        # Riwayat ikut terkirim di giliran berikutnya, jadi yang disimpan selalu versi tersaring.
+        user_msg = ChatMessage(user_msg.role, redact_text(user_msg.content).text)
+        self.history.extend([user_msg, ChatMessage("assistant", redact_text(answer).text)])
         self.history = self.history[-MAX_HISTORY:]
 
     async def can_answer(self) -> bool:

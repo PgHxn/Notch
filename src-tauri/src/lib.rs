@@ -6,6 +6,7 @@ mod brightness;
 mod hud;
 mod connectivity;
 mod nightlight;
+mod startup;
 mod system;
 mod notifications;
 mod file_ops;
@@ -18,6 +19,10 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Notch kedua (mis. auto-start lalu diklik lagi) langsung berhenti.
+    if !startup::claim_single_instance() {
+        return;
+    }
     let builder = tauri::Builder::default().plugin(tauri_plugin_store::Builder::new().build());
     // Push-to-Talk Xena: hanya build Full.
     #[cfg(feature = "xena")]
@@ -40,8 +45,7 @@ pub fn run() {
             system::start_system_monitor(app.handle().clone());
             notifications::start_notification_monitor(app.handle().clone());
 
-            // Koreksi registry autostart agar selalu menggunakan executable release mandiri
-            let _ = commands::set_autostart(true);
+            startup::refresh_autostart();
 
             Ok(())
         })

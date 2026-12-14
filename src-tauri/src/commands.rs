@@ -441,60 +441,13 @@ pub async fn toggle_night_light() -> bool {
 /// Cek status autostart Windows
 #[command]
 pub fn get_autostart() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        use std::process::Command;
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-        let output = Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -ErrorAction SilentlyContinue).'Windows Island'",
-            ])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-
-        if let Ok(out) = output {
-            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            return !text.is_empty();
-        }
-    }
-    false
+    crate::startup::autostart_enabled()
 }
 
-/// Atur autostart Windows (selalu menargetkan file release yang telah dikompilasi mandiri)
+/// Nyalakan/matikan autostart Windows. Pilihannya diingat.
 #[command]
 pub fn set_autostart(enabled: bool) -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        use std::process::Command;
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-        let exe_path = std::env::current_exe()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| "D:\\Widget\\src-tauri\\target\\release\\windows-island.exe".to_string())
-            // Path ditaruh di dalam string PowerShell berkutip tunggal: nama folder seperti O'Brien harus digandakan.
-            .replace('\'', "''");
-
-        let cmd = if enabled {
-            format!(
-                "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'Windows Island' -Value '\"{}\"'; Write-Output 'OK'",
-                exe_path
-            )
-        } else {
-            "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'Windows Island' -ErrorAction SilentlyContinue; Write-Output 'OK'".to_string()
-        };
-
-        let _ = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &cmd])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output();
-    }
-    true
+    crate::startup::set_autostart(enabled)
 }
 
 // ── Native Wi-Fi Commands ──────────────────────────────────

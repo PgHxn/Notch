@@ -5,12 +5,14 @@ use serde::Serialize;
 use std::io::{BufRead, BufReader};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 const EVENT: &str = "xena-core";
+const MAX_RESTARTS: u32 = 3;
 
 /// state: external | missing | setting_up | starting | running | error
 #[derive(Clone, Serialize)]
@@ -53,14 +55,22 @@ fn is_ready(core: &PathBuf, runtime: &PathBuf) -> bool {
 }
 
 /// Sudah ada server yang menjawab (mis. dijalankan manual)? Jangan nyalakan yang kedua.
+/// File sesi bisa tertinggal setelah laptop mati mendadak, jadi prosesnya juga harus benar-benar Python yang hidup.
 fn server_alive() -> bool {
-    let port = std::env::var_os("APPDATA")
+    let session = std::env::var_os("APPDATA")
         .map(|base| PathBuf::from(base).join("WindowsIsland").join("xena").join("session.json"))
         .and_then(|path| std::fs::read_to_string(path).ok())
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|v| v.get("port").and_then(|p| p.as_u64()))
-        .and_then(|p| u16::try_from(p).ok());
-    let Some(port) = port else { return false };
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());
+    let number = |key: &str| session.as_ref().and_then(|v| v.get(key)).and_then(|n| n.as_u64());
+    let (Some(port), Some(pid)) = (
+        number("port").and_then(|p| u16::try_from(p).ok()),
+        number("pid").and_then(|p| u32::try_from(p).ok()),
+    ) else {
+        return false;
+    };
+    if !crate::audio::get_process_name(pid).to_lowercase().starts_with("python") {
+        return false;
+    }
     let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(400)).is_ok()
 }
@@ -74,17 +84,36 @@ fn publish(app: &AppHandle, status: CoreStatus) {
     let _ = app.emit(EVENT, status);
 }
 
+/// Nyalakan server dan jaga tetap hidup. Memblokir selama server berjalan: panggil dari thread sendiri.
 fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
-    if server_alive() {
+    let mut crashes = 0;
+    loop {
+        if server_alive() {
+            return publish(app, CoreStatus::new("running", ""));
+        }
+        publish(app, CoreStatus::new("starting", "Menyalakan Xena…"));
+        let started = Instant::now();
+        let mut child = match spawn_server(core, runtime) {
+            Ok(child) => child,
+            Err(message) => return publish(app, CoreStatus::new("error", message)),
+        };
         publish(app, CoreStatus::new("running", ""));
-        return;
+        let _ = child.wait();
+        // Berjalan lama sebelum berhenti = kejadian baru, hitungannya diulang.
+        crashes = if started.elapsed() > Duration::from_secs(300) { 1 } else { crashes + 1 };
+        if crashes > MAX_RESTARTS {
+            return publish(app, CoreStatus::new("error", "Server Xena berhenti berulang kali."));
+        }
+        std::thread::sleep(Duration::from_secs(2 * crashes as u64));
     }
-    publish(app, CoreStatus::new("starting", "Menyalakan Xena…"));
-    let log = match std::fs::File::create(runtime.join("server.log")) {
-        Ok(file) => file,
-        Err(e) => return publish(app, CoreStatus::new("error", format!("Log tidak bisa dibuat: {e}"))),
-    };
-    let spawned = Command::new(runtime.join("venv").join("Scripts").join("python.exe"))
+}
+
+fn spawn_server(core: &PathBuf, runtime: &PathBuf) -> Result<Child, String> {
+    // Log sebelumnya disimpan satu, supaya penyebab crash masih bisa dibaca setelah dinyalakan ulang.
+    let log_path = runtime.join("server.log");
+    let _ = std::fs::rename(&log_path, runtime.join("server.prev.log"));
+    let log = std::fs::File::create(&log_path).map_err(|e| format!("Log tidak bisa dibuat: {e}"))?;
+    Command::new(runtime.join("venv").join("Scripts").join("python.exe"))
         .args(["-m", "app.main"])
         .current_dir(core)
         .env("XENA_PARENT_PID", std::process::id().to_string()) // server ikut berhenti saat notch ditutup
@@ -96,11 +125,8 @@ fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
         .stdout(Stdio::null())
         .stderr(log)
         .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
-    match spawned {
-        Ok(_) => publish(app, CoreStatus::new("running", "")),
-        Err(e) => publish(app, CoreStatus::new("error", format!("Server Xena tidak bisa dinyalakan: {e}"))),
-    }
+        .spawn()
+        .map_err(|e| format!("Server Xena tidak bisa dinyalakan: {e}"))
 }
 
 fn run_setup(app: AppHandle, core: PathBuf, runtime: PathBuf) {

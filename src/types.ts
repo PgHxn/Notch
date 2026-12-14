@@ -193,7 +193,8 @@ export interface SystemStats {
   cpuPercent: number;
   cpuName: string;
   threads: number;
-  tempC: number;
+  /** null = laptop tidak menyediakan sensor suhu yang bisa dipercaya. */
+  tempC: number | null;
   ramUsedGb: number;
   ramTotalGb: number;
   ramPercent: number;

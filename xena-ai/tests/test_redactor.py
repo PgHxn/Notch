@@ -77,3 +77,59 @@ def test_hasil_penyaringan_tidak_disaring_dua_kali():
 )
 def test_kata_penjelas_bertanda_hubung_tidak_melindungi_nilai_rahasia(text, secret):
     assert secret not in redact_text(text).text, text
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("DB_PASSWORD=hunter9xk", "hunter9xk"),
+        ("MYSQL_ROOT_PASSWORD: hunter9xk", "hunter9xk"),
+        ("OPENAI_API_KEY=abc9xkabc", "abc9xkabc"),
+        ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7", "wJalrXUtnFEMI/K7"),
+        ('"clientSecret": "abc def"', "abc def"),
+        ("dbPassword = hunter9xk", "hunter9xk"),
+        ("access_token=abc9xkk", "abc9xkk"),
+        ("postgres://admin:hunter9xk@db.host/x", "hunter9xk"),
+        ("passphrase: kuda baterai staples", "baterai"),
+        ("seed phrase: kuda baterai staples", "staples"),
+        ("password: 'dua kata9'", "kata9"),
+        ("passwordku kopi123", "kopi123"),
+        ("pinku 482913", "482913"),
+        ("pinnya 4829", "4829"),
+        ("kata sandi akun google saya itu kopi123", "kopi123"),
+        ("Kode verifikasi Anda 482913", "482913"),
+        ("482913 adalah kode WhatsApp Anda", "482913"),
+        ("G-482913 is your Google verification code.", "482913"),
+        ("Your code is 482913", "482913"),
+        ("Your WhatsApp code: 482-913", "482-913"),
+        ("482913 is your OTP", "482913"),
+        ("482913 adalah PIN Anda", "482913"),
+        ("JANGAN BERIKAN kode ini ke siapa pun: 482913", "482913"),
+        ("WhatsApp: 482913. Jangan bagikan ke siapa pun", "482913"),
+        ("Masukkan kode verifikasi\nyang dikirim ke HP\n482 913", "482 913"),
+        ("kode: 482913", "482913"),
+    ],
+)
+def test_bentuk_rahasia_sehari_hari_ikut_disaring(text, secret):
+    once = redact(text)
+    assert secret not in once
+    assert redact(once) == once
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "max_tokens: 4096",
+        "kode pos 50123",
+        "error code 10055 di port 5173",
+        "jalankan kode di port 5173",
+        "password harus di-reset dulu",
+        "password = None",
+        "tahun 2026 harganya Rp 500000",
+        "https://example.com:8080/a@b",
+        "tokenizer = load(path)",
+        "ganti kata sandi lewat menu Pengaturan.",
+    ],
+)
+def test_teks_teknis_biasa_tidak_diubah(text):
+    assert redact(text) == text

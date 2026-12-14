@@ -1,5 +1,5 @@
 use windows::core::{Interface, VARIANT};
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
     eCapture, eMultimedia, eRender, IMMDeviceEnumerator, MMDeviceEnumerator,
@@ -110,6 +110,7 @@ unsafe extern "system" fn enum_spotify_window(hwnd: HWND, lparam: LPARAM) -> BOO
             if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
                 let mut img_buf = [0u16; 512];
                 let img_len = GetProcessImageFileNameW(handle, &mut img_buf);
+                let _ = CloseHandle(handle);
                 let img = String::from_utf16_lossy(&img_buf[..img_len as usize]);
                 if img.to_lowercase().contains("spotify") {
                     let mut class_buf = [0u16; 256];
@@ -226,7 +227,7 @@ fn set_spotify_ui_volume(percent: u32) -> bool {
 // WASAPI AUDIO SESSION VOLUME (EDGE, CHROME, VLC, ETC.)
 // ---------------------------------------------------------
 
-fn get_process_name(pid: u32) -> String {
+pub fn get_process_name(pid: u32) -> String {
     if pid == 0 {
         return "System".to_string();
     }
@@ -234,6 +235,7 @@ fn get_process_name(pid: u32) -> String {
         if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
             let mut buf = [0u16; 512];
             let len = GetProcessImageFileNameW(handle, &mut buf);
+            let _ = CloseHandle(handle);
             if len > 0 {
                 let s = String::from_utf16_lossy(&buf[..len as usize]);
                 return s.split('\\').last().unwrap_or("unknown").to_string();

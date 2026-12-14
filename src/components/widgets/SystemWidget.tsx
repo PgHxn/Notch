@@ -33,7 +33,7 @@ let cachedStats: SystemStats = {
   cpuPercent: 12,
   cpuName: "13th Gen Intel Core i7-13650HX",
   threads: 20,
-  tempC: 48,
+  tempC: null,
   ramUsedGb: 11.2,
   ramTotalGb: 15.7,
   ramPercent: 71,
@@ -135,10 +135,14 @@ export default function SystemWidget() {
           </div>
 
           <div className="oneui-sys-meta">
-            <span className={`oneui-sys-temp ${stats.tempC >= 80 ? "is-hot" : ""}`}>
-              <Flame size={9.5} strokeWidth={2.2} /> {stats.tempC}°C
-            </span>
-            <span className="oneui-sys-dot" aria-hidden="true">·</span>
+            {stats.tempC !== null && (
+              <>
+                <span className={`oneui-sys-temp ${stats.tempC >= 80 ? "is-hot" : ""}`}>
+                  <Flame size={9.5} strokeWidth={2.2} /> {stats.tempC}°C
+                </span>
+                <span className="oneui-sys-dot" aria-hidden="true">·</span>
+              </>
+            )}
             <span className="oneui-sys-meta-text">{stats.threads}T</span>
             <span className="oneui-sys-dot" aria-hidden="true">·</span>
             <span className="oneui-sys-chip">{shortCpu || "i7-13650HX"}</span>

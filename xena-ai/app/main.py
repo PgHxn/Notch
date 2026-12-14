@@ -28,6 +28,7 @@ from .actions.permissions import PermissionEngine, PermissionStore
 from .actions.projects import ProjectError, ProjectStore
 from .actions.runner import ActionRunner
 from .actions.workspace import Workspace
+from .brain.redactor import redact_text
 from .brain.quick import QuickReplies, fixed_phrases
 from .brain.router import BrainRouter, Reply
 from .hub import ROLE_NOTCH, ROLE_SETTINGS, Client, Hub, normalize_role
@@ -494,7 +495,8 @@ def create_app(token: str, services: Services | None = None) -> FastAPI:
             s = holder["s"]
             if via == "voice" and s.speaker is not None and not s.settings.settings.tts_muted:
                 # Masuk lewat suara, dijawab lewat suara; yang panjang diringkas, lengkapnya di panel.
-                s.speaker.speak(to_speech(reply.text, read_all=s.settings.settings.tts_read_all))
+                # Pembuat suara juga layanan online, jadi teksnya disaring dulu.
+                s.speaker.speak(to_speech(redact_text(reply.text).text, read_all=s.settings.settings.tts_read_all))
 
     def submit_chat(text: str, via: str = "text") -> None:
         task = asyncio.create_task(run_chat(text.strip()[:MAX_USER_CHARS], via))

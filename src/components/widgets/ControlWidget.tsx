@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronDown,
   RotateCw,
+  Power,
   Settings,
 } from "lucide-react";
 import {
@@ -81,6 +82,7 @@ export default function ControlWidget({
 
   // Other Quick Toggles
   const [keepAwake, setKeepAwake] = useState(controlCache.keepAwake);
+  const [autostart, setAutostart] = useState(true);
   const [micMuted, setMicMuted] = useState(controlCache.micMuted);
   const [micVolume, setMicVolume] = useState(controlCache.micVolume);
   const [nightLight, setNightLight] = useState(controlCache.nightLight);
@@ -166,6 +168,12 @@ export default function ControlWidget({
             setMicVolume(res.volume);
             setMicMuted(res.is_muted);
           }
+        })
+        .catch(() => {});
+
+      invoke<boolean>(COMMANDS.GET_AUTOSTART)
+        .then((on) => {
+          if (!cancelled) setAutostart(on);
         })
         .catch(() => {});
 
@@ -350,6 +358,19 @@ export default function ControlWidget({
     setKeepAwake(next);
     invoke(COMMANDS.SET_KEEP_AWAKE, { enabled: next }).catch(() => {});
     showNotice(next ? "Keep Awake: Layar Tetap Menyala" : "Keep Awake: Standby Normal");
+  };
+
+  const handleToggleAutostart = async () => {
+    const next = !autostart;
+    const ok = await invoke<boolean>(COMMANDS.SET_AUTOSTART, { enabled: next }).catch(() => false);
+    if (ok) setAutostart(next);
+    showNotice(
+      !ok
+        ? "Auto-start tidak bisa diubah"
+        : next
+        ? "Notch menyala otomatis bersama Windows"
+        : "Notch tidak lagi menyala otomatis"
+    );
   };
 
   const handleTakeScreenshot = () => {
@@ -952,6 +973,22 @@ export default function ControlWidget({
             </span>
             <span className={`oneui-qp-dock-label ${weatherBgEnabled ? "is-active" : ""}`}>
               Cuaca
+            </span>
+          </button>
+
+          {/* Nyala otomatis bersama Windows */}
+          <button
+            type="button"
+            className="oneui-qp-dock-item"
+            onClick={handleToggleAutostart}
+            aria-pressed={autostart}
+            title={autostart ? "Notch menyala otomatis saat laptop dinyalakan" : "Notch tidak menyala otomatis"}
+          >
+            <span className={`oneui-qp-circle-btn sm ${autostart ? "is-active" : ""}`}>
+              <Power size={15} strokeWidth={2.1} />
+            </span>
+            <span className={`oneui-qp-dock-label ${autostart ? "is-active" : ""}`}>
+              Auto-start
             </span>
           </button>
         </div>

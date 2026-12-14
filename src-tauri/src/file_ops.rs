@@ -158,6 +158,17 @@ pub fn get_notch_dir(sub: &str) -> PathBuf {
     }
 }
 
+/// Nama yang belum dipakai: "foto.jpg", lalu "foto (2).jpg", dan seterusnya. Hasil lama tidak pernah ditimpa.
+fn free_output_path(dir: &Path, stem: &str, ext: &str) -> (PathBuf, String) {
+    let mut name = format!("{stem}.{ext}");
+    let mut n = 2;
+    while dir.join(&name).exists() {
+        name = format!("{stem} ({n}).{ext}");
+        n += 1;
+    }
+    (dir.join(&name), name)
+}
+
 fn build_process_result(
     input_path: &str,
     out_path: &Path,
@@ -213,12 +224,9 @@ pub fn compress_image(file_path: &str, quality: u8) -> Result<ProcessResult, Str
         .unwrap_or("jpg")
         .to_lowercase();
 
-    let out_filename = format!(
-        "{}_compressed.{}",
-        stem,
-        if ext == "png" { "jpg" } else { &ext }
-    );
-    let out_path = dest_dir.join(&out_filename);
+    // Isinya selalu JPEG kecuali WebP, jadi ekstensinya harus ikut (BMP/ICO/PNG jadi .jpg).
+    let out_ext = if ext == "webp" || ext == "jpeg" { ext.as_str() } else { "jpg" };
+    let (out_path, out_filename) = free_output_path(&dest_dir, &format!("{stem}_compressed"), out_ext);
 
     let img = image::open(input_p).map_err(|e| format!("Gagal membaca gambar: {}", e))?;
 
@@ -361,8 +369,7 @@ pub fn convert_image(file_path: &str, target_format: &str) -> Result<ProcessResu
         .unwrap_or("file");
     let target_ext = target_format.to_lowercase().trim().to_string();
 
-    let out_filename = format!("{}.{}", stem, target_ext);
-    let out_path = dest_dir.join(&out_filename);
+    let (out_path, out_filename) = free_output_path(&dest_dir, stem, &target_ext);
 
     let img = image::open(input_p).map_err(|e| format!("Gagal membuka gambar: {}", e))?;
 
@@ -429,9 +436,26 @@ fn run_powershell_converter(
 #[cfg(target_os = "windows")]
 fn try_libreoffice_fallback(
     in_path: &str,
-    dest_dir: &Path,
+    out_path: &Path,
     target_ext: &str,
 ) -> Result<(), String> {
+    // LibreOffice memberi nama hasilnya sendiri: tampung di folder sementara supaya hasil lama tidak tertimpa.
+    let stage = out_path.with_extension(format!("tmp{}", std::process::id()));
+    fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
+    let result = run_libreoffice(in_path, &stage, target_ext).and_then(|()| {
+        let made = fs::read_dir(&stage)
+            .ok()
+            .and_then(|mut files| files.next())
+            .and_then(|file| file.ok())
+            .ok_or("LibreOffice tidak menghasilkan file")?;
+        fs::rename(made.path(), out_path).map_err(|e| e.to_string())
+    });
+    let _ = fs::remove_dir_all(&stage);
+    result
+}
+
+#[cfg(target_os = "windows")]
+fn run_libreoffice(in_path: &str, dest_dir: &Path, target_ext: &str) -> Result<(), String> {
     let mut cmd = std::process::Command::new("soffice");
     cmd.args([
         "--headless",
@@ -487,13 +511,7 @@ pub fn convert_document(file_path: &str, target_format: &str) -> Result<ProcessR
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("dokumen");
-    let out_filename = format!("{}.{}", stem, target_ext);
-    let out_path = dest_dir.join(&out_filename);
-
-    // Hapus file tujuan lama jika sudah ada agar COM SaveAs tidak pernah menampilkan dialog konfirmasi
-    if out_path.exists() {
-        let _ = fs::remove_file(&out_path);
-    }
+    let (out_path, out_filename) = free_output_path(&dest_dir, stem, &target_ext);
 
     let in_abs = fs::canonicalize(input_p)
         .unwrap_or_else(|_| input_p.to_path_buf());
@@ -506,6 +524,7 @@ pub fn convert_document(file_path: &str, target_format: &str) -> Result<ProcessR
 
     #[cfg(target_os = "windows")]
     {
+        // AutomationSecurity = 3: makro di dokumen tidak pernah dijalankan saat konversi.
         let com_script: Option<String> = match (category, target_ext.as_str()) {
             // Word / PDF / Text -> PDF (17), DOCX (16), TXT (7 = Unicode), RTF (6)
             ("word" | "pdf" | "text", "pdf" | "docx" | "txt" | "rtf") => {
@@ -563,6 +582,7 @@ try {{
     $word = New-Object -ComObject Word.Application
     $word.Visible = $false
     $word.DisplayAlerts = 0
+    $word.AutomationSecurity = 3
     $doc = $word.Documents.Open($inFile, $false, $true, $false)
     $doc.SaveAs2([string]$outFile, [int]{fmt})
 }} finally {{
@@ -588,6 +608,7 @@ try {
     $excel = New-Object -ComObject Excel.Application
     $excel.Visible = $false
     $excel.DisplayAlerts = $false
+    $excel.AutomationSecurity = 3
     $wb = $excel.Workbooks.Open($inFile, 0, $true)
     $wb.ExportAsFixedFormat(0, $outFile)
 } finally {
@@ -610,6 +631,7 @@ try {{
     $excel = New-Object -ComObject Excel.Application
     $excel.Visible = $false
     $excel.DisplayAlerts = $false
+    $excel.AutomationSecurity = 3
     $wb = $excel.Workbooks.Open($inFile, 0, $true)
     try {{
         $wb.SaveAs($outFile, {fmt})
@@ -637,6 +659,7 @@ $ppt = $null
 $pres = $null
 try {{
     $ppt = New-Object -ComObject PowerPoint.Application
+    $ppt.AutomationSecurity = 3
     $pres = $ppt.Presentations.Open($inFile, -1, 0, 0)
     $pres.SaveAs($outFile, {fmt})
 }} finally {{
@@ -653,7 +676,7 @@ try {{
         if let Some(script) = com_script {
             if let Err(com_err) = run_powershell_converter(&script, &in_str, &out_str) {
                 // Coba fallback LibreOffice jika Microsoft Office tidak terpasang
-                if try_libreoffice_fallback(&in_str, &dest_dir, &target_ext).is_err() {
+                if try_libreoffice_fallback(&in_str, &out_path, &target_ext).is_err() {
                     let short_err = com_err.lines().next().unwrap_or(&com_err);
                     return Err(format!("Konversi gagal: {}", short_err));
                 }
@@ -712,5 +735,22 @@ pub fn pick_file_dialog() -> Option<String> {
         None
     } else {
         Some(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hasil_lama_tidak_ditimpa() {
+        let dir = std::env::temp_dir().join(format!("notch-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(free_output_path(&dir, "foto", "jpg").1, "foto.jpg");
+        fs::write(dir.join("foto.jpg"), b"1").unwrap();
+        assert_eq!(free_output_path(&dir, "foto", "jpg").1, "foto (2).jpg");
+        fs::write(dir.join("foto (2).jpg"), b"2").unwrap();
+        assert_eq!(free_output_path(&dir, "foto", "jpg").1, "foto (3).jpg");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

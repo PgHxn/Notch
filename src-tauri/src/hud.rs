@@ -518,6 +518,7 @@ pub fn start_hud_monitor(app: AppHandle) {
             .spawn();
 
         if let Ok(mut c) = child {
+            crate::startup::stop_with_app(&c);
             if let Some(stdout) = c.stdout.take() {
                 let reader = BufReader::new(stdout);
                 for line in reader.lines().flatten() {

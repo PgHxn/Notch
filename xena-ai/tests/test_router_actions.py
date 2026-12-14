@@ -235,3 +235,13 @@ async def test_pesan_asli_pengguna_diteruskan_ke_penjalan_aksi(router, cloud, ne
     scripted(net, block("volume.set", {"level": 10}), block("volume.set", {"level": 20}), "Beres.")
     await router.reply("atur volume di D:/mobil")
     assert actions.said == ["atur volume di D:/mobil"] * 2  # teks mentah, bukan hasil bacaan apa pun
+
+
+async def test_rahasia_dari_hasil_aksi_tidak_masuk_riwayat_saat_model_gagal(router, actions, cloud, net):
+    """Isi file mentah dulu tersimpan di riwayat, lalu ikut terkirim di pesan berikutnya."""
+    actions.handlers["fs.read"] = lambda call: ActionOutcome(call, "done", "Isi: DB_PASSWORD=palsu9xk", untrusted=True)
+    scripted(net, block("fs.read"), httpx.ConnectError("putus"), "ok")
+    first = await router.reply("baca file itu")
+    assert "palsu9xk" in first.text  # di panel pemiliknya tetap terlihat
+    await router.reply("lanjut")
+    assert not any("palsu9xk" in json.dumps(b) for b in bodies(net))

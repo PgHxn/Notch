@@ -114,12 +114,9 @@ pub fn get_wifi_info() -> WifiInfo {
                 let parts: Vec<&str> = trimmed.split(':').collect();
                 if parts.len() >= 2 {
                     let st = parts[1].trim().to_lowercase();
-                    if st.contains("connected") {
-                        connected = true;
-                        enabled = true;
-                    } else if st.contains("disconnected") {
-                        enabled = true;
-                    }
+                    // "disconnected" juga memuat "connected", jadi harus sama persis.
+                    connected = st == "connected";
+                    enabled = connected || st == "disconnected";
                 }
             } else if trimmed.starts_with("SSID") && !trimmed.starts_with("SSID 1") {
                 let parts: Vec<&str> = trimmed.split(':').collect();
