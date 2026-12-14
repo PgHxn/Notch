@@ -1,0 +1,183 @@
+//! Menyiapkan dan menyalakan server Xena pada versi pasangan (folder `xena-core` di samping exe).
+//! Di versi pengembangan folder itu tidak ada: server dijalankan sendiri oleh pengembang.
+
+use serde::Serialize;
+use std::io::{BufRead, BufReader};
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
+
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+const EVENT: &str = "xena-core";
+
+/// state: external | missing | setting_up | starting | running | error
+#[derive(Clone, Serialize)]
+pub struct CoreStatus {
+    state: &'static str,
+    step: u8,
+    total: u8,
+    message: String,
+}
+
+impl CoreStatus {
+    fn new(state: &'static str, message: impl Into<String>) -> Self {
+        Self { state, step: 0, total: 0, message: message.into() }
+    }
+}
+
+pub struct CoreState(Mutex<CoreStatus>);
+
+impl Default for CoreState {
+    fn default() -> Self {
+        Self(Mutex::new(CoreStatus::new("external", "")))
+    }
+}
+
+fn core_dir() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.join("xena-core");
+    dir.join("app").join("main.py").is_file().then_some(dir)
+}
+
+fn runtime_dir() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("WindowsIsland").join("xena-runtime"))
+}
+
+/// Siap = penyiapan pernah selesai dengan daftar paket yang sama persis seperti yang dibawa versi ini.
+fn is_ready(core: &PathBuf, runtime: &PathBuf) -> bool {
+    let wanted = std::fs::read(core.join("packaging").join("requirements-core.lock")).ok();
+    wanted.is_some()
+        && wanted == std::fs::read(runtime.join("ready.txt")).ok()
+        && runtime.join("venv").join("Scripts").join("python.exe").is_file()
+}
+
+/// Sudah ada server yang menjawab (mis. dijalankan manual)? Jangan nyalakan yang kedua.
+fn server_alive() -> bool {
+    let port = std::env::var_os("APPDATA")
+        .map(|base| PathBuf::from(base).join("WindowsIsland").join("xena").join("session.json"))
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|v| v.get("port").and_then(|p| p.as_u64()))
+        .and_then(|p| u16::try_from(p).ok());
+    let Some(port) = port else { return false };
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(400)).is_ok()
+}
+
+fn publish(app: &AppHandle, status: CoreStatus) {
+    if let Some(state) = app.try_state::<CoreState>() {
+        if let Ok(mut current) = state.0.lock() {
+            *current = status.clone();
+        }
+    }
+    let _ = app.emit(EVENT, status);
+}
+
+fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
+    if server_alive() {
+        publish(app, CoreStatus::new("running", ""));
+        return;
+    }
+    publish(app, CoreStatus::new("starting", "Menyalakan Xena…"));
+    let log = match std::fs::File::create(runtime.join("server.log")) {
+        Ok(file) => file,
+        Err(e) => return publish(app, CoreStatus::new("error", format!("Log tidak bisa dibuat: {e}"))),
+    };
+    let spawned = Command::new(runtime.join("venv").join("Scripts").join("python.exe"))
+        .args(["-m", "app.main"])
+        .current_dir(core)
+        .env("XENA_PARENT_PID", std::process::id().to_string()) // server ikut berhenti saat notch ditutup
+        .env("XENA_UV", runtime.join("uv.exe"))
+        .env("UV_CACHE_DIR", runtime.join("cache"))
+        .env("UV_NO_CONFIG", "1")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(log)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+    match spawned {
+        Ok(_) => publish(app, CoreStatus::new("running", "")),
+        Err(e) => publish(app, CoreStatus::new("error", format!("Server Xena tidak bisa dinyalakan: {e}"))),
+    }
+}
+
+fn run_setup(app: AppHandle, core: PathBuf, runtime: PathBuf) {
+    let child = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(core.join("packaging").join("setup.ps1"))
+        .arg("-Runtime")
+        .arg(&runtime)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+    let mut child = match child {
+        Ok(child) => child,
+        Err(e) => return publish(&app, CoreStatus::new("error", format!("Penyiapan tidak bisa dijalankan: {e}"))),
+    };
+    let mut failure = None;
+    if let Some(out) = child.stdout.take() {
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            let mut parts = line.splitn(4, '|');
+            match parts.next() {
+                Some("STEP") => {
+                    let step = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                    let total = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                    let message = parts.next().unwrap_or("").to_string();
+                    publish(&app, CoreStatus { state: "setting_up", step, total, message });
+                }
+                Some("ERROR") => failure = Some(line[6..].to_string()),
+                _ => {}
+            }
+        }
+    }
+    let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+    if ok && is_ready(&core, &runtime) {
+        start_server(&app, &core, &runtime);
+    } else {
+        let message = failure.unwrap_or_else(|| "Penyiapan berhenti di tengah. Coba lagi.".into());
+        publish(&app, CoreStatus::new("error", message));
+    }
+}
+
+/// Dipanggil saat aplikasi dibuka.
+pub fn autostart(app: &AppHandle) {
+    let (Some(core), Some(runtime)) = (core_dir(), runtime_dir()) else { return };
+    if is_ready(&core, &runtime) {
+        let app = app.clone();
+        std::thread::spawn(move || start_server(&app, &core, &runtime));
+    } else {
+        publish(app, CoreStatus::new("missing", ""));
+    }
+}
+
+#[tauri::command]
+pub fn xena_core_status(state: tauri::State<'_, CoreState>) -> CoreStatus {
+    state.0.lock().map(|s| s.clone()).unwrap_or_else(|_| CoreStatus::new("external", ""))
+}
+
+/// Siapkan (bila perlu) lalu nyalakan. Tombol "Siapkan" dan "Coba lagi" di panel.
+#[tauri::command]
+pub fn xena_core_setup(app: AppHandle, state: tauri::State<'_, CoreState>) -> Result<(), String> {
+    let (Some(core), Some(runtime)) = (core_dir(), runtime_dir()) else {
+        return Err("Versi ini tidak membawa server Xena.".into());
+    };
+    {
+        let mut current = state.0.lock().map_err(|_| "Status tidak bisa dibaca.".to_string())?;
+        if current.state == "setting_up" || current.state == "starting" {
+            return Ok(()); // sudah berjalan
+        }
+        *current = CoreStatus::new("setting_up", "Memulai…");
+    }
+    std::thread::spawn(move || {
+        if is_ready(&core, &runtime) {
+            start_server(&app, &core, &runtime);
+        } else {
+            run_setup(app, core, runtime);
+        }
+    });
+    Ok(())
+}

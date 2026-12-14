@@ -493,6 +493,39 @@
 
 .xena-rail-item.active { background: var(--accent-primary); color: #fff; }
 
+.xena-rail-help {
+  width: 30px;
+  height: 30px;
+  margin-left: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  color: var(--ink-secondary);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.xena-rail-help:hover { background: var(--surface-hover); }
+.xena-rail-help.active { background: var(--accent-primary); border-color: transparent; color: #fff; }
+
+.xena-guide-mark {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--hairline);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.xena-guide-mark.done { background: rgba(46, 196, 118, 0.18); border-color: transparent; color: var(--status-success); }
+
+.xena-guide-step p, .xena-guide-step ol, .xena-guide-step ul { margin: 0; color: var(--ink-secondary); font-size: var(--font-size-sm); line-height: 1.55; }
+.xena-guide-step ol, .xena-guide-step ul { padding-left: 20px; }
+
 .xena-settings-conn {
   display: flex;
   align-items: center;

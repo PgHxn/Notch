@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import numpy as np
 
+from .audio_codec import decode_audio
 from ..secrets_store import SecretStore, SecretStoreError, provider_key_id
 from ..settings_store import SettingsStore
 
@@ -36,11 +37,9 @@ class TtsError(Exception):
 
 
 def decode_audio_bytes(data: bytes, rate: int = PLAY_RATE) -> tuple[np.ndarray, int]:
-    """MP3/WAV/dll. dari RAM -> float32 mono. Dekode lewat PyAV (bawaan faster-whisper)."""
-    from faster_whisper.audio import decode_audio
-
+    """MP3/WAV/dll. dari RAM -> float32 mono. Dekode lewat PyAV."""
     try:
-        return decode_audio(io.BytesIO(data), sampling_rate=rate), rate
+        return decode_audio(io.BytesIO(data), rate), rate
     except Exception:  # noqa: BLE001
         raise TtsError("server", "Audio suara dari layanan tidak bisa dibaca.") from None
 

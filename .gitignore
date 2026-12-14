@@ -31,3 +31,5 @@ Thumbs.db
 xena-ai/.venv/
 xena-ai/**/__pycache__/
 xena-ai/.pytest_cache/
+
+src-tauri/target-full

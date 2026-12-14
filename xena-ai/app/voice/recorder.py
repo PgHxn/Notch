@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 
+from .audio_codec import decode_audio
+
 TARGET_RATE = 16000  # yang diharapkan Whisper
 MAX_SECONDS = 30
 MIN_SECONDS = 0.4
@@ -56,11 +58,9 @@ def _normalize(audio: np.ndarray) -> np.ndarray:
 
 
 def to_whisper_audio(rec: Recording) -> np.ndarray:
-    """float32 mono 16 kHz, volume dinormalkan. Resampling lewat PyAV (bawaan faster-whisper), semuanya di RAM."""
+    """float32 mono 16 kHz, volume dinormalkan. Resampling lewat PyAV, semuanya di RAM."""
     if rec.sample_rate == TARGET_RATE:
         return _normalize(rec.samples.astype(np.float32) / 32768.0)
-    from faster_whisper.audio import decode_audio
-
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -68,7 +68,7 @@ def to_whisper_audio(rec: Recording) -> np.ndarray:
         w.setframerate(rec.sample_rate)
         w.writeframes(rec.samples.tobytes())
     buf.seek(0)
-    return _normalize(decode_audio(buf, sampling_rate=TARGET_RATE))
+    return _normalize(decode_audio(buf, TARGET_RATE))
 
 
 # ── Perangkat ───────────────────────────────────────────────

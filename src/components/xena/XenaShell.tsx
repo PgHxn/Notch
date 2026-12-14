@@ -8,6 +8,7 @@ import { executeAction } from "./actionExecutor";
 import XenaHudBar from "./XenaHudBar";
 import XenaOrbButton from "./XenaOrbButton";
 import XenaPanel from "./XenaPanel";
+import { useXenaCore } from "./useXenaCore";
 import { actionFromServer, initialUi, xenaReducer, type ApprovalDecision } from "./xenaState";
 import "../../styles/xena.css";
 
@@ -178,6 +179,10 @@ export default function XenaShell() {
     };
   }, []);
 
+  // Versi pasangan: notch yang menyiapkan server. Selesai penyiapan pertama = buka panduan.
+  const core = useXenaCore(openSettings);
+  const needsCore = !connected && core.status.state !== "external" && core.status.state !== "running";
+
   const noBrain = connected && ui.brain.mode === "none";
   const hudActive = !approval && (status === "listening" || status === "thinking" || status === "speaking");
 
@@ -213,6 +218,8 @@ export default function XenaShell() {
           onDismissSetup={dismissSetup}
           muted={ui.muted}
           onToggleMute={toggleMute}
+          core={needsCore ? core.status : null}
+          onSetupCore={core.setup}
         />
       ),
       hud,
@@ -223,6 +230,7 @@ export default function XenaShell() {
   }, [
     status, noBrain, ui.brain, ui.messages, ui.transcript, ui.notice, approval, hudActive,
     inputFocused, handleSend, handleDecision, openSettings, dismissSetup, bindHost, holdStart, holdEnd, ui.muted, toggleMute,
+    needsCore, core.status, core.setup,
   ]);
 
   return <IslandCore ext={slot} />;

@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from .. import extras
 from .. import config
 
 log = logging.getLogger("xena.stt")
@@ -37,6 +38,7 @@ def is_downloaded(name: str, root: Path | None = None) -> bool:
 
 
 def _default_loader(name: str, root: Path) -> Any:
+    extras.ensure("stt")
     from faster_whisper import WhisperModel
 
     return WhisperModel(name, device="cpu", compute_type="int8", download_root=str(root))
@@ -81,7 +83,7 @@ class Transcriber:
                 self._model = await asyncio.to_thread(self._loader, self.name, self._root or models_dir())
             except Exception as exc:  # noqa: BLE001
                 log.exception("Gagal memuat model suara")
-                await self._set("error", _friendly(exc))
+                await self._set("error", str(exc) if isinstance(exc, extras.ExtraError) else _friendly(exc))
                 raise
             await self._set("ready")
 

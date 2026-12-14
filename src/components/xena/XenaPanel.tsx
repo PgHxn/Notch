@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, SendHorizontal, Settings, Volume2, VolumeX } from "lucide-react";
 import type { XenaStatus } from "../../hooks/useXena";
 import XenaApprovalCard from "./XenaApprovalCard";
+import type { CoreStatus } from "./useXenaCore";
 import type { ApprovalDecision, BrainStatus, XenaApproval, XenaMessage } from "./xenaState";
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
   onDismissSetup: () => void;
   muted: boolean;
   onToggleMute: () => void;
+  /** Versi pasangan: server belum disiapkan atau sedang disiapkan. */
+  core: CoreStatus | null;
+  onSetupCore: () => void;
 }
 
 const STATUS_TEXT: Record<XenaStatus, string> = {
@@ -39,6 +43,8 @@ export default function XenaPanel({
   onDismissSetup,
   muted,
   onToggleMute,
+  core,
+  onSetupCore,
 }: Props) {
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -87,6 +93,25 @@ export default function XenaPanel({
         <XenaApprovalCard approval={approval} onDecision={onDecision} />
       ) : (
         <div className="xena-messages" ref={listRef}>
+          {core && (
+            <div className="xena-setup">
+              {core.state === "missing" && <span>Xena perlu disiapkan sekali. Ia mengunduh sekitar 150 MB, jadi butuh internet.</span>}
+              {(core.state === "setting_up" || core.state === "starting") && (
+                <span>
+                  Menyiapkan Xena… {core.total > 0 ? `(${core.step}/${core.total}) ` : ""}
+                  {core.message}
+                </span>
+              )}
+              {core.state === "error" && <span>{core.message}</span>}
+              {(core.state === "missing" || core.state === "error") && (
+                <div className="xena-setup-actions">
+                  <button type="button" className="xena-btn primary" onClick={onSetupCore}>
+                    {core.state === "error" ? "Coba lagi" : "Siapkan Xena"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {brain.needsSetup && !offline && (
             <div className="xena-setup">
               <span>Belum ada otak AI. Tambahkan provider atau pasang Ollama.</span>
@@ -100,7 +125,7 @@ export default function XenaPanel({
               </div>
             </div>
           )}
-          {messages.length === 0 && !brain.needsSetup ? (
+          {messages.length === 0 && !brain.needsSetup && !core ? (
             <div className="xena-empty">Halo, ada yang bisa saya bantu?</div>
           ) : (
             messages.map((m) => (

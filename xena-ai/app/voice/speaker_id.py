@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 import numpy as np
 
+from .. import extras
 from .. import config
 
 log = logging.getLogger("xena.speaker")
@@ -93,6 +94,7 @@ def _sha256(path: Path) -> str:
 
 
 def _default_extractor(path: Path) -> Any:
+    extras.ensure("voiceprint")
     import sherpa_onnx
 
     cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(path), num_threads=1, provider="cpu")
@@ -166,6 +168,9 @@ class SpeakerModel:
             except SpeakerError as exc:
                 await self._set("error", str(exc))
                 raise
+            except extras.ExtraError as exc:
+                await self._set("error", str(exc))
+                raise SpeakerError(str(exc)) from None
             except Exception as exc:  # noqa: BLE001
                 log.exception("Gagal memuat model voiceprint")
                 await self._set("error", f"Model voiceprint gagal dimuat ({str(exc)[:80]}).")

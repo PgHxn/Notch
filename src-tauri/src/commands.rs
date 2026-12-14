@@ -476,7 +476,9 @@ pub fn set_autostart(enabled: bool) -> bool {
 
         let exe_path = std::env::current_exe()
             .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| "D:\\Widget\\src-tauri\\target\\release\\windows-island.exe".to_string());
+            .unwrap_or_else(|_| "D:\\Widget\\src-tauri\\target\\release\\windows-island.exe".to_string())
+            // Path ditaruh di dalam string PowerShell berkutip tunggal: nama folder seperti O'Brien harus digandakan.
+            .replace('\'', "''");
 
         let cmd = if enabled {
             format!(

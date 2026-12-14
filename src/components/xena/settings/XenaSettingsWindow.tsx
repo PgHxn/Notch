@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useXena } from "../../../hooks/useXena";
+import GuideTab from "./GuideTab";
 import MemoryTab from "./MemoryTab";
 import PermissionsTab from "./PermissionsTab";
 import ProjectsTab from "./ProjectsTab";
@@ -24,7 +25,7 @@ import {
   type VoicePayload,
 } from "./types";
 
-type TabId = "brain" | "voice" | "projects" | "memory" | "permissions";
+type TabId = "brain" | "voice" | "projects" | "memory" | "permissions" | "guide";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "brain", label: "Otak AI" },
@@ -34,9 +35,13 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "permissions", label: "Izin" },
 ];
 
+const GUIDE_SEEN = "xena_guide_seen";
+
 // Jendela Pengaturan Xena (window Tauri terpisah). Tab lain menyusul di step masing-masing.
 export default function XenaSettingsWindow() {
-  const [tab, setTab] = useState<TabId>("brain");
+  // Pertama kali dibuka: langsung ke Panduan.
+  const [tab, setTab] = useState<TabId>(() => (localStorage.getItem(GUIDE_SEEN) ? "brain" : "guide"));
+  useEffect(() => localStorage.setItem(GUIDE_SEEN, "1"), []);
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [permissions, setPermissions] = useState<PermissionsPayload | null>(null);
   const [projects, setProjects] = useState<ProjectsPayload | null>(null);
@@ -131,7 +136,7 @@ export default function XenaSettingsWindow() {
     return () => window.clearTimeout(timer);
   }, [freedNote]);
 
-  const title = TABS.find((t) => t.id === tab)?.label ?? "";
+  const title = tab === "guide" ? "Panduan" : (TABS.find((t) => t.id === tab)?.label ?? "");
 
   return (
     <div className="xena-settings-root">
@@ -152,6 +157,15 @@ export default function XenaSettingsWindow() {
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className={`xena-rail-help${tab === "guide" ? " active" : ""}`}
+          title="Panduan langkah demi langkah"
+          aria-label="Panduan"
+          onClick={() => setTab("guide")}
+        >
+          ?
+        </button>
         <div className="xena-settings-conn">
           <span className="xena-status-dot" data-status={connected ? "idle" : "offline"} />
           {connected ? "Terhubung" : "Terputus"}
@@ -179,6 +193,9 @@ export default function XenaSettingsWindow() {
         {tab === "projects" && <ProjectsTab projects={projects} send={send} connected={connected} error={error} />}
         {tab === "voice" && <VoiceTab voice={voice} models={voiceModels} ttsVoices={ttsVoices} send={send} connected={connected} error={error} />}
         {tab === "memory" && <MemoryTab memory={memory} send={send} connected={connected} error={error} />}
+        {tab === "guide" && (
+          <GuideTab connected={connected} settings={settings} voice={voice} projects={projects} memory={memory} open={setTab} />
+        )}
         {tab === "permissions" && <PermissionsTab permissions={permissions} send={send} connected={connected} />}
       </main>
     </div>

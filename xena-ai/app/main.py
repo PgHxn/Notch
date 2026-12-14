@@ -9,10 +9,14 @@ import os
 import re
 import secrets
 import socket
+import sys
+import threading
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
+import psutil
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
@@ -1039,8 +1043,30 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def watch_parent(pid: str | None, *, stop: Callable[[], None] | None = None) -> threading.Thread | None:
+    """Matikan server begitu notch yang menyalakannya berhenti (termasuk kalau notch crash)."""
+    if not pid or not pid.isdigit():
+        return None
+
+    def end() -> None:
+        config.clear_session()
+        os._exit(0)
+
+    def wait() -> None:
+        try:
+            psutil.Process(int(pid)).wait()
+        except psutil.NoSuchProcess:
+            pass
+        (stop or end)()
+
+    thread = threading.Thread(target=wait, daemon=True)
+    thread.start()
+    return thread
+
+
 def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    watch_parent(os.environ.get("XENA_PARENT_PID"))
     token = os.environ.get("XENA_TOKEN") or secrets.token_urlsafe(32)
     port = int(os.environ.get("XENA_PORT", "0")) or _free_port()
     config.write_session(port, token)

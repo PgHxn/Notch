@@ -11,6 +11,8 @@ mod notifications;
 mod file_ops;
 #[cfg(feature = "xena")]
 mod xena;
+#[cfg(feature = "xena")]
+mod xena_core;
 
 use tauri::Manager;
 
@@ -25,6 +27,11 @@ pub fn run() {
         .setup(|app| {
             #[cfg(feature = "xena")]
             app.manage(xena::PttState::default());
+            #[cfg(feature = "xena")]
+            {
+                app.manage(xena_core::CoreState::default());
+                xena_core::autostart(app.handle());
+            }
 
             let win = app.get_webview_window("main").unwrap();
             window::setup_island_window(&win);
@@ -107,6 +114,10 @@ pub fn run() {
             xena::xena_exclude_from_capture,
             #[cfg(feature = "xena")]
             xena::xena_set_ptt,
+            #[cfg(feature = "xena")]
+            xena_core::xena_core_status,
+            #[cfg(feature = "xena")]
+            xena_core::xena_core_setup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
