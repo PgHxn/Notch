@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useXena } from "../../../hooks/useXena";
+import XenaCat from "../XenaCat";
 import GuideTab from "./GuideTab";
 import MemoryTab from "./MemoryTab";
 import PermissionsTab from "./PermissionsTab";
@@ -142,7 +143,7 @@ export default function XenaSettingsWindow() {
     <div className="xena-settings-root">
       <aside className="xena-settings-rail">
         <div className="xena-settings-brand">
-          <span className="xena-orb-core" />
+          <XenaCat status={connected ? "idle" : "offline"} size={32} detail />
           <strong>Xena</strong>
         </div>
         <nav>

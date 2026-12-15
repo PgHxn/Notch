@@ -1,4 +1,4 @@
-import type { Send, TtsVoices, VoiceModels, VoicePayload } from "./types";
+import type { Send, TtsVoices, VendorName, VoiceModels, VoicePayload } from "./types";
 import VendorVoicePanel from "./VendorVoicePanel";
 
 interface Props {
@@ -15,11 +15,22 @@ const VOICE_LABEL: Record<string, string> = {
   "id-ID-ArdiNeural": "Ardi (pria)",
 };
 
-// Suara balasan Xena: edge-tts (bawaan), API provider, atau suara Windows offline.
+const VENDORS: VendorName[] = ["elevenlabs", "cartesia"];
+const VENDOR_PREFIX = "vendor:";
+
+// Suara balasan Xena: edge-tts (bawaan), API (provider, ElevenLabs, atau Cartesia), atau suara Windows offline.
 export default function VoiceOutSection({ voice, models, send, connected, ttsVoices, keyError }: Props) {
   const t = voice.tts;
   const update = (values: Record<string, unknown>) => send({ type: "voice_update", values });
   const ttsModels = models && models.kind === "tts" && models.providerId === t.provider ? models : null;
+  const vendor = VENDORS.find((name) => name === t.engine);
+  const useApi = t.engine === "api" || vendor !== undefined;
+
+  const pickService = (value: string) => {
+    if (value.startsWith(VENDOR_PREFIX)) return update({ tts_engine: value.slice(VENDOR_PREFIX.length) });
+    const id = value || null;
+    update({ tts_engine: "api", tts_provider_id: id, ...(id !== t.provider && { tts_api_model: "" }) });
+  };
 
   return (
     <section className="xena-set-section">
@@ -46,22 +57,13 @@ export default function VoiceOutSection({ voice, models, send, connected, ttsVoi
         Bawaan (edge-tts): suara Indonesia yang natural, butuh internet, gratis
       </label>
       <label className="xena-set-check">
-        <input type="radio" name="tts-engine" checked={t.engine === "api"} disabled={!connected} onChange={() => update({ tts_engine: "api" })} />
-        API: suara dari provider yang kamu pilih (Kenari dan sejenisnya); teks balasan dikirim ke provider, biasanya berbayar
+        <input type="radio" name="tts-engine" checked={useApi} disabled={!connected} onChange={() => update({ tts_engine: "api" })} />
+        API: suara dari layanan pilihanmu (ElevenLabs, Cartesia, Kenari, dan sejenisnya); teks balasan dikirim ke layanan itu, biasanya berbayar
       </label>
       <label className="xena-set-check">
         <input type="radio" name="tts-engine" checked={t.engine === "offline"} disabled={!connected} onChange={() => update({ tts_engine: "offline" })} />
         Offline: suara Windows di laptop ini, tanpa internet
       </label>
-      {(["elevenlabs", "cartesia"] as const).map((name) => (
-        <label className="xena-set-check" key={name}>
-          <input type="radio" name="tts-engine" checked={t.engine === name} disabled={!connected} onChange={() => update({ tts_engine: name })} />
-          {t.vendors[name]?.label ?? name}: pakai kunci API-mu sendiri; teks balasan dikirim ke layanan itu
-        </label>
-      ))}
-      {(t.engine === "elevenlabs" || t.engine === "cartesia") && (
-        <VendorVoicePanel key={t.engine} vendor={t.engine} tts={t} voices={ttsVoices} send={send} connected={connected} error={keyError} />
-      )}
 
       {t.engine !== "offline" && (
         <label className="xena-set-field">
@@ -74,21 +76,27 @@ export default function VoiceOutSection({ voice, models, send, connected, ttsVoi
         </label>
       )}
 
+      {useApi && (
+        <label className="xena-set-field">
+          Layanan
+          <select value={vendor ? VENDOR_PREFIX + vendor : t.provider ?? ""} disabled={!connected} onChange={(e) => pickService(e.target.value)}>
+            <option value="">Pilih layanan…</option>
+            {VENDORS.map((name) => (
+              <option key={name} value={VENDOR_PREFIX + name}>{t.vendors[name]?.label ?? name}</option>
+            ))}
+            {voice.apiProviders.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {vendor && (
+        <VendorVoicePanel key={vendor} vendor={vendor} tts={t} voices={ttsVoices} send={send} connected={connected} error={keyError} />
+      )}
+
       {t.engine === "api" && (
         <>
-          <label className="xena-set-field">
-            Provider
-            <select
-              value={t.provider ?? ""}
-              disabled={!connected}
-              onChange={(e) => update({ tts_provider_id: e.target.value || null, tts_api_model: "" })}
-            >
-              <option value="">Pilih provider…</option>
-              {voice.apiProviders.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </label>
           <label className="xena-set-field">
             Model suara
             <input

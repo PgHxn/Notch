@@ -22,6 +22,8 @@ export interface XenaSlot {
   panelTab: string;
   /** Tombol Orb di header, di luar deretan tab. */
   renderOrb: (p: { open: boolean; onToggle: () => void }) => ReactNode;
+  /** Tombol nyala/mati di panel Kontrol. `toggle` mengembalikan teks pemberitahuan. null = belum diketahui. */
+  power: { on: boolean; label: string; title: string; icon: ReactNode; toggle: () => Promise<string> } | null;
   /** Panel Xena; menggantikan konten tab saat Orb aktif. */
   renderPanel: (p: { onClose: () => void }) => ReactNode;
   /** HUD ringkas di Now Bar (poni tertutup). null = tidak tampil. */

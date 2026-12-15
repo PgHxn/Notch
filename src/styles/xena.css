@@ -34,34 +34,46 @@
   border-color: var(--accent-primary);
 }
 
-.xena-orb-core {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 35% 30%, #9cc9ff 0%, var(--accent-primary) 55%, #1f6fe0 100%);
-  box-shadow: 0 0 8px rgba(62, 145, 255, 0.55);
-}
-
-.xena-orb[data-status="offline"] .xena-orb-core {
-  background: radial-gradient(circle at 35% 30%, #6a7080 0%, #4a5060 70%);
-  box-shadow: none;
-}
-
-.xena-orb[data-status="listening"] .xena-orb-core,
-.xena-orb[data-status="thinking"] .xena-orb-core,
-.xena-orb[data-status="speaking"] .xena-orb-core {
-  animation: xena-pulse 1.1s var(--ease-in-out) infinite;
-}
-
-.xena-orb[data-status="awaiting_approval"] .xena-orb-core {
-  background: radial-gradient(circle at 35% 30%, #ffd58a 0%, var(--accent-amber) 60%, #d98a00 100%);
-  box-shadow: 0 0 9px rgba(245, 166, 35, 0.6);
-  animation: xena-pulse 0.8s var(--ease-in-out) infinite;
-}
-
 @keyframes xena-pulse {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.22); opacity: 0.82; }
+}
+
+/* ── Ikon kucing ─────────────────────────────────────────── */
+.xena-cat {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  overflow: visible;
+  color: var(--accent-primary);
+}
+
+.xena-cat-head { fill: currentColor; stroke: currentColor; }
+/* Tombol aktif di panel Kontrol berlatar terang, jadi kucingnya gelap seperti ikon tombol lain. */
+.oneui-qp-circle-btn.is-active .xena-cat { color: #131620; }
+.xena-cat[data-status="offline"] { color: #6a7080; }
+.xena-cat[data-status="no-brain"] { color: #8a90a0; }
+.xena-cat[data-status="awaiting_approval"] { color: var(--accent-amber); animation: xena-pulse 0.8s var(--ease-in-out) infinite; }
+.xena-cat[data-status="listening"] { animation: xena-pulse 1.1s var(--ease-in-out) infinite; }
+
+.xena-cat g { transform-box: fill-box; transform-origin: center; }
+.xena-cat-blink { animation: xena-cat-blink 3.5s infinite; }
+.xena-cat-grow { animation: xena-pulse 1.1s var(--ease-in-out) infinite; }
+.xena-cat-look { animation: xena-cat-look 1.4s var(--ease-in-out) infinite alternate; }
+.xena-cat-bob { animation: xena-cat-bob 0.5s var(--ease-in-out) infinite alternate; }
+
+@keyframes xena-cat-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+@keyframes xena-cat-look {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(2px); }
+}
+
+@keyframes xena-cat-bob {
+  to { transform: translateY(-1.5px); }
 }
 
 /* ── HUD Now Bar (poni tertutup) ─────────────────────────── */
@@ -83,18 +95,6 @@
   padding: 0 14px;
   box-sizing: border-box;
   overflow: hidden;
-}
-
-.xena-hud-orb {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 35% 30%, #9cc9ff 0%, var(--accent-primary) 60%, #1f6fe0 100%);
-  box-shadow: 0 0 7px rgba(62, 145, 255, 0.6);
-  animation: xena-pulse 1.1s var(--ease-in-out) infinite;
 }
 
 .xena-hud-text {
@@ -363,12 +363,7 @@
 .xena-btn.deny { color: var(--status-danger); }
 
 /* ── Step 3: tanpa otak, notice, gear, setup, typing ─────── */
-.xena-orb[data-status="no-brain"] .xena-orb-core {
-  background: radial-gradient(circle at 35% 30%, #8a90a0 0%, #5c6372 70%);
-  box-shadow: none;
-}
-
-.xena-hud.is-quiet .xena-hud-orb { animation: none; }
+.xena-hud.is-quiet .xena-cat * { animation: none; }
 
 .xena-brain-pill {
   max-width: 190px;
@@ -477,8 +472,6 @@
   padding: 0 6px;
   font-size: var(--font-size-lg);
 }
-
-.xena-settings-brand .xena-orb-core { width: 16px; height: 16px; }
 
 .xena-settings-rail nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 

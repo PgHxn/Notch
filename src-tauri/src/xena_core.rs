@@ -86,8 +86,14 @@ fn publish(app: &AppHandle, status: CoreStatus) {
 
 /// Nyalakan server dan jaga tetap hidup. Memblokir selama server berjalan: panggil dari thread sendiri.
 fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
+    // Hanya satu pengawas: menyalakan lagi menunggu yang lama selesai mematikan servernya.
+    static SUPERVISOR: Mutex<()> = Mutex::new(());
+    let _only = SUPERVISOR.lock().unwrap_or_else(|e| e.into_inner());
     let mut crashes = 0;
     loop {
+        if !crate::xena::enabled() {
+            return publish(app, CoreStatus::new("external", ""));
+        }
         if server_alive() {
             return publish(app, CoreStatus::new("running", ""));
         }
@@ -98,7 +104,10 @@ fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
             Err(message) => return publish(app, CoreStatus::new("error", message)),
         };
         publish(app, CoreStatus::new("running", ""));
-        let _ = child.wait();
+        if !wait_while_enabled(&mut child) {
+            stop_tree(&mut child);
+            return publish(app, CoreStatus::new("external", ""));
+        }
         // Berjalan lama sebelum berhenti = kejadian baru, hitungannya diulang.
         crashes = if started.elapsed() > Duration::from_secs(300) { 1 } else { crashes + 1 };
         if crashes > MAX_RESTARTS {
@@ -106,6 +115,28 @@ fn start_server(app: &AppHandle, core: &PathBuf, runtime: &PathBuf) {
         }
         std::thread::sleep(Duration::from_secs(2 * crashes as u64));
     }
+}
+
+/// true = server berhenti sendiri; false = pengguna mematikan Xena.
+fn wait_while_enabled(child: &mut Child) -> bool {
+    loop {
+        if !crate::xena::enabled() {
+            return false;
+        }
+        if !matches!(child.try_wait(), Ok(None)) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+/// python.exe milik venv menjalankan Python asli sebagai anak, jadi seluruh pohonnya dihentikan.
+fn stop_tree(child: &mut Child) {
+    let _ = Command::new("taskkill")
+        .args(["/PID", &child.id().to_string(), "/T", "/F"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    let _ = child.wait();
 }
 
 fn spawn_server(core: &PathBuf, runtime: &PathBuf) -> Result<Child, String> {
@@ -171,6 +202,9 @@ fn run_setup(app: AppHandle, core: PathBuf, runtime: PathBuf) {
 
 /// Dipanggil saat aplikasi dibuka.
 pub fn autostart(app: &AppHandle) {
+    if !crate::xena::enabled() {
+        return publish(app, CoreStatus::new("external", ""));
+    }
     let (Some(core), Some(runtime)) = (core_dir(), runtime_dir()) else { return };
     if is_ready(&core, &runtime) {
         let app = app.clone();

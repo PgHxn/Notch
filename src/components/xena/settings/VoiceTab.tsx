@@ -80,7 +80,7 @@ export default function VoiceTab({ voice, models, ttsVoices, send, connected, er
         <header>
           <h2>Tombol Bicara (Push-to-Talk)</h2>
           <p>
-            Tahan tombol ini sambil bicara, lepas untuk mengirim. Bisa juga dengan menahan orb di notch sekitar sepertiga detik.
+            Tahan tombol ini sambil bicara, lepas untuk mengirim. Bisa juga dengan menahan ikon kucing di notch sekitar sepertiga detik.
             Kalau kamu bicara, Xena menjawab dengan suara dan teks.
           </p>
         </header>

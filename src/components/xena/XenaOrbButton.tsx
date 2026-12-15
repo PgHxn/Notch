@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { XenaStatus } from "../../hooks/useXena";
+import XenaCat from "./XenaCat";
 
 /** Tahan orb selama ini = bicara (alternatif mouse untuk tombol PTT); klik singkat tetap membuka panel. */
 const HOLD_MS = 350;
@@ -63,7 +64,7 @@ export default function XenaOrbButton({ status, open, noBrain, onToggle, onHoldS
         onToggle();
       }}
     >
-      <span className="xena-orb-core" />
+      <XenaCat status={idleNoBrain ? "no-brain" : status} />
     </button>
   );
 }

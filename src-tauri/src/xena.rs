@@ -132,3 +132,59 @@ pub fn xena_set_ptt(app: tauri::AppHandle, state: tauri::State<'_, PttState>, co
         }
     }
 }
+
+// ── Nyala / mati sepenuhnya (tombol di panel Kontrol) ───────
+use tauri::Manager;
+use windows::core::{w, PCWSTR};
+use windows::Win32::System::Registry::{RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD};
+
+const APP_KEY: PCWSTR = w!("Software\\WindowsIsland");
+const DISABLED_NAME: PCWSTR = w!("XenaDisabled");
+
+pub fn enabled() -> bool {
+    let mut value = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            APP_KEY,
+            DISABLED_NAME,
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut u32 as *mut _),
+            Some(&mut size),
+        )
+    };
+    !(read.is_ok() && value != 0)
+}
+
+#[tauri::command]
+pub fn xena_get_enabled() -> bool {
+    enabled()
+}
+
+/// Mati = server dihentikan (oleh pengawasnya di xena_core), tombol bicara dilepas, pengaturan ditutup.
+/// Pilihannya diingat setelah laptop dinyalakan ulang.
+#[tauri::command]
+pub fn xena_set_enabled(app: tauri::AppHandle, state: tauri::State<'_, PttState>, enabled: bool) -> bool {
+    let disabled = u32::from(!enabled);
+    let saved = unsafe {
+        RegSetKeyValueW(HKEY_CURRENT_USER, APP_KEY, DISABLED_NAME, REG_DWORD.0, Some(&disabled as *const u32 as *const _), 4)
+    }
+    .is_ok();
+    if !saved {
+        return false;
+    }
+    if enabled {
+        crate::xena_core::autostart(&app);
+    } else {
+        if let Some(old) = state.current.lock().ok().and_then(|mut current| current.take()) {
+            let _ = app.global_shortcut().unregister(old);
+        }
+        state.held.store(false, Ordering::SeqCst);
+        if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
+            let _ = win.destroy();
+        }
+    }
+    true
+}

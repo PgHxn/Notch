@@ -43,7 +43,7 @@ export default function GuideTab({ connected, settings, voice, projects, memory,
       body: (
         <p>
           Tulisan di kiri bawah harus &ldquo;Terhubung&rdquo;. Pertama kali, buka panel Xena di notch lalu klik <strong>Siapkan Xena</strong> (butuh
-          internet). Setelah itu server menyala otomatis bersama notch, termasuk saat laptop dinyalakan. Kalau &ldquo;Terputus&rdquo;, tutup lalu buka
+          internet). Setelah itu server menyala otomatis bersama notch, termasuk saat laptop dinyalakan. Tombol kucing di tab Kontrol mematikan atau menyalakan Xena sepenuhnya. Kalau &ldquo;Terputus&rdquo;, tutup lalu buka
           lagi aplikasinya.
         </p>
       ),
@@ -67,7 +67,7 @@ export default function GuideTab({ connected, settings, voice, projects, memory,
       target: "voice",
       body: (
         <ol>
-          <li>Tahan <strong>{shortcut}</strong> atau tahan orb di notch, bicara, lalu lepas.</li>
+          <li>Tahan <strong>{shortcut}</strong> atau tahan ikon kucing di notch, bicara, lalu lepas.</li>
           <li>Pilih pengenal suara: <em>API</em> lebih akurat (rekaman dikirim ke provider), <em>Lokal</em> lebih privat (unduh modelnya sekali).</li>
           <li>Pilih suara balasan, lalu klik Coba suara.</li>
           <li>Saat Xena berbicara, kamu bisa bilang &ldquo;stop&rdquo;, &ldquo;bacakan semua&rdquo;, atau &ldquo;ringkas saja&rdquo;.</li>

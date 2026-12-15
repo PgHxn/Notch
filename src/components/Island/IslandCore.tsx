@@ -862,6 +862,7 @@ export default function IslandCore({ ext }: { ext?: XenaSlot }) {
                     onDetailChange={handleControlDetailChange}
                     weatherBgEnabled={weatherBgEnabled}
                     onToggleWeatherBg={handleToggleWeatherBg}
+                    power={ext?.power}
                   />
                 )}
                 {activeTab === "system" && <SystemWidget />}

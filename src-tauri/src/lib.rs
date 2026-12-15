@@ -68,8 +68,6 @@ pub fn run() {
             commands::set_laptop_brightness,
             commands::open_windows_settings,
             commands::set_keep_awake,
-            commands::get_autostart,
-            commands::set_autostart,
             commands::get_wifi_info,
             commands::get_wifi_networks,
             commands::set_wifi_enabled,
@@ -122,6 +120,10 @@ pub fn run() {
             xena_core::xena_core_status,
             #[cfg(feature = "xena")]
             xena_core::xena_core_setup,
+            #[cfg(feature = "xena")]
+            xena::xena_get_enabled,
+            #[cfg(feature = "xena")]
+            xena::xena_set_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -8,8 +8,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "dev:full": "tauri dev -f xena -c src-tauri/tauri.full.conf.json",
-    "release": "tauri build && powershell -ExecutionPolicy Bypass -File scripts/zip-release.ps1",
-    "release:full": "powershell -ExecutionPolicy Bypass -File scripts/release-full.ps1"
+    "release": "powershell -ExecutionPolicy Bypass -File scripts/release.ps1"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",

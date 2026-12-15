@@ -99,8 +99,6 @@ export const COMMANDS = {
   UPDATE_ISLAND_SIZE: "update_island_size",
   GET_SYSTEM_INFO: "get_system_info",
   GET_CURSOR_DIRECTION: "get_cursor_direction",
-  GET_AUTOSTART: "get_autostart",
-  SET_AUTOSTART: "set_autostart",
   GET_WIFI_INFO: "get_wifi_info",
   GET_WIFI_NETWORKS: "get_wifi_networks",
   SET_WIFI_ENABLED: "set_wifi_enabled",

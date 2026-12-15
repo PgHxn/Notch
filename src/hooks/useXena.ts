@@ -23,7 +23,7 @@ interface XenaSession {
 export type XenaRole = "notch" | "settings";
 
 // Koneksi WebSocket ke Xena Core lokal. Auto-reconnect ringan dengan backoff.
-export function useXena(onEvent?: (msg: Record<string, unknown>) => void, role?: XenaRole) {
+export function useXena(onEvent?: (msg: Record<string, unknown>) => void, role?: XenaRole, enabled = true) {
   const [status, setStatus] = useState<XenaStatus>("offline");
   const wsRef = useRef<WebSocket | null>(null);
   const onEventRef = useRef(onEvent);
@@ -32,6 +32,10 @@ export function useXena(onEvent?: (msg: Record<string, unknown>) => void, role?:
   roleRef.current = role;
 
   useEffect(() => {
+    if (!enabled) {
+      setStatus("offline");
+      return;
+    }
     let disposed = false;
     let retry = RETRY_MIN;
     let timer: number | undefined;
@@ -91,7 +95,7 @@ export function useXena(onEvent?: (msg: Record<string, unknown>) => void, role?:
       window.clearInterval(ping);
       wsRef.current?.close();
     };
-  }, []);
+  }, [enabled]);
 
   const send = useCallback((payload: object) => {
     const ws = wsRef.current;

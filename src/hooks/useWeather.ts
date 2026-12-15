@@ -1,6 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { COMMANDS } from "../types";
+import {
+  STATIONS_URL,
+  applyStation,
+  averageForecast,
+  forecastUrl,
+  nearestStation,
+  type Station,
+} from "./weatherSources";
 
 export type WeatherLocationSource = "windows" | "ipv4" | "cache";
 
@@ -43,6 +51,30 @@ interface ResolvedLocation {
 
 const STORAGE_KEY = "windows_island_weather_data";
 const GEOCODE_CACHE_KEY = "windows_island_reverse_geo_cache";
+const LAST_FIX_KEY = "windows_island_last_fix";
+// Selama ini, lokasi Windows terakhir lebih bisa dipercaya daripada tebakan dari alamat IP
+const LAST_FIX_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+function loadLastFix(): DeviceLocationResult | null {
+  try {
+    const fix = JSON.parse(localStorage.getItem(LAST_FIX_KEY) ?? "null");
+    if (fix && Date.now() - fix.at < LAST_FIX_MAX_AGE_MS) return fix;
+  } catch {}
+  return null;
+}
+
+// Laporan bandara terbit tiap 30 menit, jadi tidak perlu diambil setiap refresh
+const STATIONS_TTL_MS = 10 * 60 * 1000;
+let stationCache: { at: number; data: Station[] } = { at: 0, data: [] };
+
+async function fetchStations(): Promise<Station[]> {
+  if (Date.now() - stationCache.at < STATIONS_TTL_MS) return stationCache.data;
+  try {
+    const res = await fetch(STATIONS_URL, { signal: AbortSignal.timeout(6000) });
+    if (res.ok) stationCache = { at: Date.now(), data: (await res.json()).data ?? [] };
+  } catch {}
+  return stationCache.data;
+}
 
 // Peta lengkap kondisi WMO Open-Meteo — teks dipertahankan apa adanya
 // agar konsisten dengan layanan cuaca lainnya (termasuk web resmi Samsung).
@@ -182,28 +214,35 @@ async function reverseGeocode(
 
 async function detectLaptopLocation(fallback: WeatherData): Promise<ResolvedLocation> {
   // 1. Prioritas Utama: Windows Native Location Service (presisi ~150-250m).
-  //    Diuji ulang setiap refresh — TIDAK di-cache — agar lokasi tidak "nyangkut"
-  //    saat layanan Windows sempat sibuk lalu pulih.
+  //    Diuji ulang setiap refresh agar lokasi tidak "nyangkut"; hasil terakhir
+  //    hanya dipakai kalau percobaan kali ini gagal.
+  let nativeLoc: DeviceLocationResult | null = null;
   try {
-    const nativeLoc = await invoke<DeviceLocationResult | null>(COMMANDS.GET_DEVICE_LOCATION);
+    const result = await invoke<DeviceLocationResult | null>(COMMANDS.GET_DEVICE_LOCATION);
     if (
-      nativeLoc &&
-      Number.isFinite(nativeLoc.lat) &&
-      Number.isFinite(nativeLoc.lon) &&
-      !(nativeLoc.lat === 0 && nativeLoc.lon === 0)
+      result &&
+      Number.isFinite(result.lat) &&
+      Number.isFinite(result.lon) &&
+      !(result.lat === 0 && result.lon === 0)
     ) {
-      const place = await reverseGeocode(nativeLoc.lat, nativeLoc.lon, fallback);
-      return {
-        lat: nativeLoc.lat,
-        lon: nativeLoc.lon,
-        city: place.city,
-        region: place.region,
-        country: place.country,
-        source: "windows",
-        accuracy: Math.round(nativeLoc.accuracy || 200),
-      };
+      nativeLoc = result;
+      localStorage.setItem(LAST_FIX_KEY, JSON.stringify({ ...result, at: Date.now() }));
     }
   } catch {}
+
+  nativeLoc ??= loadLastFix();
+  if (nativeLoc) {
+    const place = await reverseGeocode(nativeLoc.lat, nativeLoc.lon, fallback);
+    return {
+      lat: nativeLoc.lat,
+      lon: nativeLoc.lon,
+      city: place.city,
+      region: place.region,
+      country: place.country,
+      source: "windows",
+      accuracy: Math.round(nativeLoc.accuracy || 200),
+    };
+  }
 
   // 2. Fallback: geojs.io (baca IPv4 langsung, tanpa langkah perantara IP)
   try {
@@ -302,32 +341,29 @@ export function useWeather() {
       // 1. Dapatkan lokasi presisi (Windows Location -> GeoIP, tanpa cache lama)
       const loc = await detectLaptopLocation(weatherRef.current);
 
-      // 2. Ambil cuaca real-time dari Open-Meteo (termasuk sunrise/sunset untuk
-      //    deteksi siang/malam & senja dalam zona waktu lokal, bukan UTC)
-      const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,precipitation,rain,showers&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
-      const meteoRes = await fetch(meteoUrl, { signal: AbortSignal.timeout(6000) });
+      // 2. Rata-rata 5 model Open-Meteo (termasuk sunrise/sunset untuk deteksi
+      //    siang/malam & senja), lalu pengamatan bandara terdekat kalau ada
+      const stationsPromise = fetchStations();
+      const meteoRes = await fetch(forecastUrl(loc.lat, loc.lon), {
+        signal: AbortSignal.timeout(6000),
+      });
 
       if (!meteoRes.ok) throw new Error("Gagal mengambil data Open-Meteo");
 
-      const meteoData = await meteoRes.json();
-      const current = meteoData.current;
-      const temp = Math.round(Number(current.temperature_2m));
-      const weatherCode = Number(current.weather_code ?? 1);
-      const precipitation = Number(current.precipitation ?? 0);
-      const cloudCover = current.cloud_cover !== undefined ? Number(current.cloud_cover) : 0;
+      const now = Date.now();
+      const forecast = averageForecast(await meteoRes.json(), now);
+      const station = nearestStation(await stationsPromise, loc.lat, loc.lon, now);
+      const current = station ? applyStation(forecast, station) : forecast;
+      const temp = Math.round(current.temp);
+      const { weatherCode, precipitation, cloudCover } = current;
 
-      // Hitung siang/malam & senja berdasarkan sunrise/sunset lokal (timezone=auto)
+      // Hitung siang/malam & senja berdasarkan sunrise/sunset lokal
       let isDay = true;
       let isDusk = false;
-      const now = Date.now();
-      const daily = meteoData.daily;
-      if (daily && daily.sunrise?.[0] && daily.sunset?.[0]) {
-        const sunriseTs = new Date(daily.sunrise[0]).getTime();
-        const sunsetTs = new Date(daily.sunset[0]).getTime();
-        if (Number.isFinite(sunriseTs) && Number.isFinite(sunsetTs)) {
-          isDay = now >= sunriseTs && now < sunsetTs;
-          isDusk = now >= sunsetTs && now < sunsetTs + DUSK_BUFFER_MS;
-        }
+      const { sunriseMs, sunsetMs } = forecast;
+      if (sunriseMs && sunsetMs) {
+        isDay = now >= sunriseMs && now < sunsetMs;
+        isDusk = now >= sunsetMs && now < sunsetMs + DUSK_BUFFER_MS;
       }
 
       const { condition, icon } = parseWeatherCode(weatherCode, isDay || isDusk);

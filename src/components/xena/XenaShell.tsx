@@ -5,6 +5,7 @@ import { useXena, type XenaStatus } from "../../hooks/useXena";
 import IslandCore from "../Island/IslandCore";
 import type { IslandHost, XenaSlot } from "../Island/xenaSlot";
 import { executeAction } from "./actionExecutor";
+import XenaCat from "./XenaCat";
 import XenaHudBar from "./XenaHudBar";
 import XenaOrbButton from "./XenaOrbButton";
 import XenaPanel from "./XenaPanel";
@@ -28,6 +29,11 @@ export default function XenaShell() {
   const hostRef = useRef<IslandHost | null>(null);
   const sendRef = useRef<(payload: object) => void>(() => {});
   const pttRegistered = useRef<string | null>(null);
+  // Tombol kucing di panel Kontrol. null = belum dibaca, jadi belum menyambung.
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    invoke<boolean>("xena_get_enabled").then(setEnabled).catch(() => setEnabled(true));
+  }, []);
 
   // Tombol tahan-bicara global (Rust): dipasang sesuai pengaturan dari server; hasilnya dilaporkan balik.
   const registerPtt = useCallback(async (combo: string) => {
@@ -70,7 +76,8 @@ export default function XenaShell() {
       },
       [runAction, registerPtt]
     ),
-    "notch"
+    "notch",
+    enabled === true
   );
   sendRef.current = send;
 
@@ -107,6 +114,19 @@ export default function XenaShell() {
       unlisten?.();
     };
   }, []);
+
+  const togglePower = useCallback(async () => {
+    const next = !enabled;
+    const ok = await invoke<boolean>("xena_set_enabled", { enabled: next }).catch(() => false);
+    if (!ok) return "Xena tidak bisa diubah";
+    if (!next) {
+      dispatch({ type: "reset" });
+      setInputFocused(false);
+      pttRegistered.current = null;
+    }
+    setEnabled(next);
+    return next ? "Xena dinyalakan" : "Xena dimatikan";
+  }, [enabled]);
 
   const toggleMute = useCallback(() => send({ type: "tts_mute", muted: !ui.muted }), [send, ui.muted]);
 
@@ -181,7 +201,7 @@ export default function XenaShell() {
 
   // Versi pasangan: notch yang menyiapkan server. Selesai penyiapan pertama = buka panduan.
   const core = useXenaCore(openSettings);
-  const needsCore = !connected && core.status.state !== "external" && core.status.state !== "running";
+  const needsCore = enabled === true && !connected && core.status.state !== "external" && core.status.state !== "running";
 
   const noBrain = connected && ui.brain.mode === "none";
   const hudActive = !approval && (status === "listening" || status === "thinking" || status === "speaking");
@@ -195,16 +215,27 @@ export default function XenaShell() {
     }
     return {
       panelTab: "xena",
-      renderOrb: ({ open, onToggle }) => (
-        <XenaOrbButton
-          status={status}
-          open={open}
-          noBrain={noBrain}
-          onToggle={onToggle}
-          onHoldStart={holdStart}
-          onHoldEnd={holdEnd}
-        />
-      ),
+      renderOrb: ({ open, onToggle }) =>
+        enabled && (
+          <XenaOrbButton
+            status={status}
+            open={open}
+            noBrain={noBrain}
+            onToggle={onToggle}
+            onHoldStart={holdStart}
+            onHoldEnd={holdEnd}
+          />
+        ),
+      power:
+        enabled === null
+          ? null
+          : {
+              on: enabled,
+              label: "Xena",
+              title: enabled ? "Xena aktif (klik untuk mematikan sepenuhnya)" : "Xena mati (klik untuk menyalakan)",
+              icon: <XenaCat status={enabled ? "idle" : "offline"} size={18} />,
+              toggle: togglePower,
+            },
       renderPanel: () => (
         <XenaPanel
           status={status}
@@ -230,7 +261,7 @@ export default function XenaShell() {
   }, [
     status, noBrain, ui.brain, ui.messages, ui.transcript, ui.notice, approval, hudActive,
     inputFocused, handleSend, handleDecision, openSettings, dismissSetup, bindHost, holdStart, holdEnd, ui.muted, toggleMute,
-    needsCore, core.status, core.setup,
+    needsCore, core.status, core.setup, enabled, togglePower,
   ]);
 
   return <IslandCore ext={slot} />;

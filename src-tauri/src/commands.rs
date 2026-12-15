@@ -438,18 +438,6 @@ pub async fn toggle_night_light() -> bool {
     .unwrap_or(false)
 }
 
-/// Cek status autostart Windows
-#[command]
-pub fn get_autostart() -> bool {
-    crate::startup::autostart_enabled()
-}
-
-/// Nyalakan/matikan autostart Windows. Pilihannya diingat.
-#[command]
-pub fn set_autostart(enabled: bool) -> bool {
-    crate::startup::set_autostart(enabled)
-}
-
 // ── Native Wi-Fi Commands ──────────────────────────────────
 #[command]
 pub async fn get_wifi_info() -> crate::connectivity::WifiInfo {
@@ -755,7 +743,7 @@ pub async fn get_device_location() -> Option<DeviceLocation> {
                 let _ = tx.send(result);
             });
 
-            rx.recv_timeout(std::time::Duration::from_millis(3500))
+            rx.recv_timeout(std::time::Duration::from_secs(10)) // lokasi pertama bisa >3 detik
                 .ok()
                 .flatten()
         }
